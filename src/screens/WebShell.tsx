@@ -1442,22 +1442,22 @@ function AppBottomNav({
       matches: [{ path: '/dashboard/creator', exact: true }],
     },
     {
-      label: 'Campaigns',
+      label: 'Briefs',
       icon: 'campaigns',
       path: '/browse-briefs',
       matches: ['/browse-briefs', '/my-bids'],
     },
     {
-      label: 'Active Work',
+      label: 'Orders',
       icon: 'deals',
       path: '/my-active-work',
       matches: ['/my-active-work', '/my-deals'],
     },
     {
-      label: 'Earnings',
-      icon: 'earnings',
-      path: '/withdrawal',
-      matches: ['/withdrawal'],
+      label: 'Inbox',
+      icon: 'messages',
+      path: '/messages',
+      matches: ['/messages'],
     },
     {
       label: 'Profile',

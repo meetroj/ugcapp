@@ -31,7 +31,7 @@ import {
 } from '../api';
 import AppHeader from '../components/AppHeader';
 import { isSelectedCreator, loadErrorText } from '../briefs';
-import { profileNudge, profilePercent } from '../profileCompletion';
+import { profileNudge, profilePercent, profileMissing } from '../profileCompletion';
 import { CONTENT_MAX_WIDTH, NAV_CLEARANCE, scale, fontScale } from '../theme';
 
 // "Later" on the complete-your-profile pop-up hides it until the app restarts
@@ -461,6 +461,9 @@ function CreatorHome({
           />
         }
       >
+        {!!profile.suspended && <View accessibilityRole="alert" style={{ backgroundColor: '#FFF4DC', borderRadius: 16, padding: 16, marginBottom: 12 }}><Text style={{ color: '#704300', fontWeight: '700' }}>Account suspended</Text><Text style={{ color: '#704300', marginTop: 6 }}>Your account is suspended and actions are disabled.</Text></View>}
+        {!!profile.latest_warning && <View accessibilityRole="alert" style={{ backgroundColor: '#FFF4DC', borderRadius: 16, padding: 16, marginBottom: 12 }}><Text style={{ color: '#704300', fontWeight: '700' }}>Account warning</Text><Text style={{ color: '#704300', marginTop: 6 }}>{String(profile.latest_warning)}</Text></View>}
+        {profile.approval_status === 'approved' && percent < 100 && <TouchableOpacity accessibilityRole="button" onPress={() => profileMissing(profile)[0] === 'Complete KYC verification' && onNavigate ? onNavigate('/kyc') : onOpenProfile()} style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, marginBottom: 12 }}><Text style={{ color: '#15163F', fontWeight: '700' }}>Complete your profile · {percent}%</Text><Text style={{ color: '#5C6079', marginTop: 6 }}>Finish your profile and KYC to complete your setup.</Text></TouchableOpacity>}
         <View style={[styles.hero, narrow && styles.heroNarrow]}>
           <View style={[styles.heroIntro, narrow && styles.heroIntroNarrow]}>
             <Text style={styles.greeting} numberOfLines={2}>Hi, {displayName(profile)}</Text>

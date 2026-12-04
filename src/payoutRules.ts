@@ -7,7 +7,7 @@
  * named constant drives both the validation and the wording.
  */
 
-export const MIN_WITHDRAWAL_AMOUNT = 2500;
+export const MIN_WITHDRAWAL_AMOUNT = 0;
 
 /** Same patterns the backend applies in /api/kyc/submit. */
 export const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;

@@ -34,7 +34,12 @@ function mandatory(user: UserDoc | null | undefined): { label: string; done: boo
       label: 'Record a 30-60 second intro video',
       done: has(u.intro_video, p.intro_video) || (Array.isArray(u.portfolio) && u.portfolio.length > 0),
     },
+    { label: 'Complete KYC verification', done: u.kyc_verified === true || u.kyc?.status === 'verified' },
   ];
+}
+
+export function profileMissing(user: UserDoc | null | undefined): string[] {
+  return mandatory(user).filter(item => !item.done).map(item => item.label);
 }
 
 /** 0-100: share of the mandatory items already filled in. */

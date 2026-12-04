@@ -32,7 +32,6 @@ import {
 import AppHeader from '../components/AppHeader';
 import { CONTENT_MAX_WIDTH, NAV_CLEARANCE, scale, fontScale } from '../theme';
 import {
-  MIN_WITHDRAWAL_AMOUNT,
   WITHDRAWAL_FILTERS,
   errorMessage,
   filterWithdrawals,
@@ -470,8 +469,7 @@ function Earnings({
         <View style={styles.feeNote}>
           <Text style={styles.feeNoteText}>
             UGC.ad charges a <Text style={styles.feeNoteBold}>20% platform fee</Text>{' '}
-            on every campaign/brief. Withdrawals start at{' '}
-            {money(MIN_WITHDRAWAL_AMOUNT)}.
+            on every campaign/brief. There is no minimum withdrawal.
           </Text>
         </View>
 

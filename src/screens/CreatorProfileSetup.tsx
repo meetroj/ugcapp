@@ -248,7 +248,7 @@ const LINK_RE: Record<string, RegExp> = {
   linkedin:
     /^(https?:\/\/)?(www\.)?linkedin\.com\/(in|company|pub|school)\/[\w%.-]+\/?(?:[?#][^\s]*)?$/i,
   instagram:
-    /^(https?:\/\/)?(www\.)?instagram\.com\/[a-z0-9._]+\/?(?:[?#][^\s]*)?$|^@[a-z0-9._]{1,30}$/i,
+    /^(https?:\/\/)?(www\.)?instagram\.com\/[a-z0-9._]+\/?(?:[?#][^\s]*)?$/i,
   tiktok:
     /^(https?:\/\/)?(www\.)?tiktok\.com\/@?[\w.-]+\/?(?:[?#][^\s]*)?$|^@[a-z0-9._]{1,30}$/i,
   facebook: /^(https?:\/\/)?(www\.|m\.)?(facebook\.com|fb\.com|fb\.me)\/[^\s]+$/i,
@@ -428,6 +428,7 @@ type Data = {
   bio: string;
   dialCode: string;
   phone: string;
+  contactEmail: string;
   pincode: string;
   country: string;
   state: string;
@@ -470,6 +471,7 @@ const EMPTY: Data = {
   bio: '',
   dialCode: '+91',
   phone: '',
+  contactEmail: '',
   pincode: '',
   country: 'India',
   state: '',
@@ -504,6 +506,7 @@ function CreatorProfileSetup({ token, session, onDone, onLogout }: Props) {
   const keyboardUp = useKeyboardVisible();
   const [step, setStep] = useState(1);
   const [data, setData] = useState<Data>(EMPTY);
+  const [authProvider, setAuthProvider] = useState(String(session?.auth_provider || ''));
   const [showErrors, setShowErrors] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -656,6 +659,7 @@ function CreatorProfileSetup({ token, session, onDone, onLogout }: Props) {
         STEP2_FIELDS.map(key => [key, isFilled((data as any)[key])]),
       );
       base.phone = base.phone && phoneValid(data.phone, data.dialCode);
+      base.contactEmail = authProvider !== 'apple' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.contactEmail.trim());
       // Optional, but if something was typed it has to be an actual link.
       base.mapLink =
         !data.mapLink.trim() || LINK_RE.generic.test(data.mapLink.trim());
@@ -680,7 +684,7 @@ function CreatorProfileSetup({ token, session, onDone, onLogout }: Props) {
     // The web leaves the last step entirely optional.
     return {};
     },
-    [data, igCheck],
+    [data, igCheck, authProvider],
   );
 
   const checks = useMemo(() => checksFor(step), [checksFor, step]);
@@ -796,6 +800,11 @@ function CreatorProfileSetup({ token, session, onDone, onLogout }: Props) {
       let profile: Record<string, any> | null = null;
       try {
         const me = await getMe(token);
+        if (alive) {
+          setAuthProvider(String(me?.auth_provider || session?.auth_provider || ''));
+          const first = String(me?.nickname || me?.full_name || '').trim().split(/\s+/)[0];
+          setData(current => ({ ...current, firstName: current.firstName || first, contactEmail: current.contactEmail || String((me?.profile as any)?.contact_email || '') }));
+        }
         profile = (me?.profile as Record<string, any>) || null;
       } catch {
         profile = (session?.profile as Record<string, any>) || null;
@@ -917,6 +926,7 @@ function CreatorProfileSetup({ token, session, onDone, onLogout }: Props) {
         ...data,
         fullName,
         first_name: data.firstName.trim(),
+        contact_email: data.contactEmail.trim(),
         last_name: data.lastName.trim(),
         content_styles: styles,
         content_style: styles[0] || '',
@@ -948,7 +958,6 @@ function CreatorProfileSetup({ token, session, onDone, onLogout }: Props) {
         },
         payment_methods: {},
         receive_briefs: true,
-        terms_agreed: true,
       });
       setSubmitted(true);
     } catch (err: any) {
@@ -959,6 +968,14 @@ function CreatorProfileSetup({ token, session, onDone, onLogout }: Props) {
   }, [data, token]);
 
   const next = useCallback(async () => {
+    if (photoUploading || videoUploading) {
+      setError('Please wait for the upload to finish.');
+      return;
+    }
+    if (step === 3 && addingMore && (draft.videoUrl || draft.price || draft.delivery || draft.category)) {
+      setError('Finish adding your video before continuing.');
+      return;
+    }
     // Tapping Continue blurs the field, but the probe it fires is async and
     // would not have answered yet — so on the links step, ask first and let
     // the verdict decide, rather than waving an unchecked handle through.
@@ -999,7 +1016,7 @@ function CreatorProfileSetup({ token, session, onDone, onLogout }: Props) {
       return;
     }
     submit();
-  }, [checks, data.links, igCheck, probeInstagram, step, stepComplete, submit]);
+  }, [checks, data.links, igCheck, probeInstagram, step, stepComplete, submit, photoUploading, videoUploading, addingMore, draft]);
 
   const back = useCallback(() => {
     setShowErrors(false);
@@ -1241,6 +1258,7 @@ function CreatorProfileSetup({ token, session, onDone, onLogout }: Props) {
                 </Text>
               </View>
               <Text style={styles.cardTitle}>{meta.title}</Text>
+              {authProvider === 'apple' && <Field label="Contact email" value={data.contactEmail} onChange={value => set('contactEmail', value)} placeholder="Email address" error={bad('contactEmail')} />}
               <View style={styles.field}>
                 <Text style={styles.fieldLabel}>
                   Phone number<Text style={styles.required}> *</Text>
@@ -1402,13 +1420,12 @@ function CreatorProfileSetup({ token, session, onDone, onLogout }: Props) {
                     {!!formatError && (
                       <Text style={styles.fieldError}>{formatError}</Text>
                     )}
-                    {isInstagram && !formatError && !!igCheck && (
+                    {isInstagram && !formatError && !!igCheck && igCheck.status !== 'uncertain' && (
                       <Text
                         style={[
                           styles.probeLine,
                           igCheck.status === 'valid' && styles.probeOk,
                           igCheck.status === 'invalid' && styles.probeBad,
-                          igCheck.status === 'uncertain' && styles.probeWarn,
                         ]}
                       >
                         {PROBE_PREFIX[igCheck.status]}

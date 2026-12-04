@@ -4,8 +4,8 @@ import AppAlertHost from './src/components/AppAlert';
  * Shows the native auth screens first, then hands over to the WebView shell.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Modal } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppState, Linking, Modal, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AuthFlow from './src/screens/AuthFlow';
 import SplashScreen from './src/screens/SplashScreen';
 import WebShell from './src/screens/WebShell';
@@ -17,6 +17,14 @@ import { setUnauthorizedHandler, verifySession, type AuthUser } from './src/api'
 import { parseDeepLink, type DeepLink } from './src/deepLink';
 import { clearSession, loadSession, saveSession } from './src/session';
 
+// Temporarily hide the agreement prompt without recording acceptance.
+const showAgreementGate = (): boolean => false;
+
+function SuspensionBanner({ reason }: { reason: string }) {
+  const insets = useSafeAreaInsets();
+  return <View accessibilityRole="alert" style={{ position: 'absolute', top: 0, left: 0, right: 0, padding: 14, paddingTop: insets.top + 14, backgroundColor: '#ffedc2', zIndex: 1000 }}><Text style={{ textAlign: 'center', color: '#704300' }}>Your account is suspended. Actions are disabled. {reason}</Text></View>;
+}
+
 /**
  * How long the splash stays up at minimum. Long enough to register as a
  * deliberate launch screen rather than a flicker, short enough not to feel
@@ -25,7 +33,7 @@ import { clearSession, loadSession, saveSession } from './src/session';
 const SPLASH_MIN_MS = 1600;
 
 /** How often an open app re-asks the server whether the login still works. */
-const SESSION_RECHECK_MS = 5 * 60 * 1000;
+const SESSION_RECHECK_MS = 15 * 1000;
 
 /** Where a session lands after logging in, based on role and profile state. */
 function homePathFor(session: AuthUser): string {
@@ -218,7 +226,9 @@ function App(): React.JSX.Element {
 
   return (
     <SafeAreaProvider>
-      {!session ? (
+      {session?.role === 'creator' && session.banned ? (
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#f7f7ff' }}><Text style={{ fontSize: 24, fontWeight: '700', color: '#15163f' }}>Account banned</Text><Text style={{ marginTop: 12, color: '#15163f', textAlign: 'center' }}>Your account has been banned. {String(session.ban_reason || '')}</Text><TouchableOpacity onPress={() => Linking.openURL('mailto:support@ugcad.io')} style={{ marginTop: 24 }}><Text>Contact support</Text></TouchableOpacity><TouchableOpacity onPress={handleLogout} style={{ marginTop: 20 }}><Text>Sign out</Text></TouchableOpacity></View>
+      ) : !session ? (
         <AuthFlow
           key={authLink?.id ?? 0}
           onAuthenticated={handleAuthenticated}
@@ -281,12 +291,13 @@ function App(): React.JSX.Element {
           initialPath={homePathFor(session)}
         />
       )}
+      {session?.role === 'creator' && !!session.suspended && !session.banned && <SuspensionBanner reason={String(session.suspended_reason || '')} />}
       {/* One-time Creator & Brand Agreement gate, overlaid on the dashboard once an
           approved creator/brand hasn't accepted the current version — never during
           onboarding or while awaiting approval. Acceptance is stored server-side,
           so agreeing on the website clears it here too (the gate re-checks with
           the server and never shows for someone who agreed). */}
-      {session &&
+      {showAgreementGate() && session &&
         (session.role === 'creator' || session.role === 'business') &&
         session.approval_status === 'approved' &&
         session.profile_completed !== false &&

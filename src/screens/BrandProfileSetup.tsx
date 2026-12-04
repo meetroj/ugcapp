@@ -495,7 +495,7 @@ function BrandProfileSetup({ token, session, onDone, onLogout }: Props) {
               placeholder="@yourbrand"
               keyboard="url"
               error={missing.includes('instagram') || igCheck?.status === 'invalid'}
-              probe={igCheck}
+              probe={igCheck?.status === 'uncertain' ? null : igCheck}
             />
 
             {/* Dial code + number, matching the web's split control. */}

@@ -36,7 +36,7 @@ import {
 import { CONTENT_MAX_WIDTH, NAV_CLEARANCE, scale, fontScale } from '../theme';
 import { IMAGE_TOO_LARGE_MESSAGE, imageTooLarge } from '../profileImage';
 import { errorMessage } from '../payoutRules';
-import { profilePercent } from '../profileCompletion';
+import { profilePercent, profileMissing } from '../profileCompletion';
 
 type Props = {
   token: string;
@@ -324,8 +324,9 @@ function CreatorProfile({ token, session, onNavigate, onLogout }: Props) {
   const verified = Boolean(me.kyc_verified);
   const banner = assetUrl(firstOf(me.banner, profile.banner));
   const photo = assetUrl(
-    firstOf(me.profile_photo, me.profile_picture, profile.profile_picture),
+    firstOf(profile.profile_picture, profile.profile_photo, me.profile_photo, me.profile_picture),
   );
+  const skinColour = ({ fair: '#f2c6a5', brown: '#a86f4b', dark: '#563626' } as Record<string, string>)[String(profile.skinTone || '').toLowerCase()];
 
   const languages = toList(
     me.languages,
@@ -519,7 +520,7 @@ function CreatorProfile({ token, session, onNavigate, onLogout }: Props) {
       {profilePct < 100 && (
         <TouchableOpacity
           style={styles.completeBox}
-          onPress={() => onNavigate('/settings')}
+          onPress={() => onNavigate(profileMissing(me)[0] === 'Complete KYC verification' ? '/kyc' : '/settings')}
           accessibilityRole="button"
           accessibilityLabel={`Profile ${profilePct} percent complete. Finish it`}
         >
@@ -532,6 +533,8 @@ function CreatorProfile({ token, session, onNavigate, onLogout }: Props) {
           </View>
         </TouchableOpacity>
       )}
+
+      {!!skinColour && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 12 }}><Text style={{ color: '#15163F' }}>Skin tone</Text><View accessibilityRole="image" accessibilityLabel={String(profile.skinTone)} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: skinColour, borderWidth: 1, borderColor: '#d5d5e3' }} /></View>}
 
       <View style={styles.menu}>
         {menu.map(row => (

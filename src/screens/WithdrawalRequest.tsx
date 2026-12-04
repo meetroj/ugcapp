@@ -24,7 +24,6 @@ import { SkeletonBlock } from '../components/Skeleton';
 import { getPayoutOverview, requestWithdrawal } from '../api';
 import { CONTENT_MAX_WIDTH, scale, fontScale } from '../theme';
 import {
-  MIN_WITHDRAWAL_AMOUNT,
   amountIssue,
   cleanAmount,
   errorMessage,
@@ -133,7 +132,7 @@ function WithdrawalRequest({ token, onBack, onVerifyKyc }: Props) {
   const balance = overview?.balance ?? 0;
   const kycStatus = overview?.kyc_status || 'not_submitted';
   const kycOk = kycStatus === 'verified';
-  const canWithdrawAll = balance >= MIN_WITHDRAWAL_AMOUNT;
+  const canWithdrawAll = balance > 0;
   const liveAmountIssue = amount ? amountIssue(amount, balance) : '';
 
   const form = { amount, balance, method, upi, holder, account, ifsc };
@@ -247,13 +246,13 @@ function WithdrawalRequest({ token, onBack, onVerifyKyc }: Props) {
                   setAmount(cleanAmount(text));
                 }}
                 keyboardType="decimal-pad"
-                placeholder={`Minimum ${inr(MIN_WITHDRAWAL_AMOUNT)}`}
+                placeholder="Enter amount"
                 placeholderTextColor="#9CA3AF"
                 accessibilityLabel="Withdrawal amount"
               />
               <View style={styles.amountRow}>
                 <Text style={styles.hint}>
-                  Minimum {inr(MIN_WITHDRAWAL_AMOUNT)}
+                  No minimum withdrawal
                 </Text>
                 {canWithdrawAll ? (
                   <TouchableOpacity
@@ -384,9 +383,7 @@ function WithdrawalRequest({ token, onBack, onVerifyKyc }: Props) {
 
               <Text style={styles.note}>
                 Payouts are processed in about 7 business days after the team
-                reviews your request. The platform fee and any TDS are already
-                taken from each payment before it reaches your balance, so you
-                receive the full amount you request.
+                reviews your request.
               </Text>
             </>
           ) : null}

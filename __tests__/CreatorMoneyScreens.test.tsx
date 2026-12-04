@@ -92,19 +92,19 @@ test('unverified KYC shows the gate instead of the form', async () => {
   expect(all).not.toContain('Request withdrawal');
 });
 
-test('below 2,500 nothing is sent; 2,500 sends the website body', async () => {
+test('zero is rejected and a positive amount below the former minimum is sent', async () => {
   const tree = await mountWithdrawal();
   const input = tree.root.findByProps({ accessibilityLabel: 'Withdrawal amount' });
 
-  await ReactTestRenderer.act(async () => input.props.onChangeText('500'));
+  await ReactTestRenderer.act(async () => input.props.onChangeText('0'));
   await ReactTestRenderer.act(async () => press(tree, 'Request withdrawal').props.onPress());
   expect(requestWithdrawal).not.toHaveBeenCalled();
-  expect(texts(tree).join('|')).toContain('Minimum withdrawal is ₹2,500');
+  expect(texts(tree).join('|')).toContain('Enter a valid amount');
 
-  await ReactTestRenderer.act(async () => input.props.onChangeText('2500'));
+  await ReactTestRenderer.act(async () => input.props.onChangeText('500'));
   await ReactTestRenderer.act(async () => press(tree, 'Request withdrawal').props.onPress());
   expect(requestWithdrawal).toHaveBeenCalledWith('t', {
-    amount: 2500,
+    amount: 500,
     payment_method: 'upi',
     account_details: { upi_id: 'me@upi' },
   });

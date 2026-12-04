@@ -70,8 +70,8 @@ test('the profile bar shows the real percent and opens the profile', async () =>
   const onOpenProfile = jest.fn();
   mockFetch({ 'auth/me': { name: 'Riya', profile_photo: '/p.jpg', profile: { city: 'Pune', state: 'MH', pincode: '411001', languages: ['Hindi'] } } });
   await mount({ onOpenProfile });
-  expect(all()).toContain('Profile 60% complete');
-  const bar = tree.root.findAllByType(TouchableOpacity).find((n: any) => /Profile 60% complete/.test(n.props.accessibilityLabel || ''))!;
+  expect(all()).toContain('Profile 50% complete');
+  const bar = tree.root.findAllByType(TouchableOpacity).find((n: any) => /Profile 50% complete/.test(n.props.accessibilityLabel || ''))!;
   bar.props.onPress();
   expect(onOpenProfile).toHaveBeenCalled();
 });

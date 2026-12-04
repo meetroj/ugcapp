@@ -544,7 +544,7 @@ function KycSubmit({ onBack, token, onSubmitted }: Props) {
           <TextInput
             style={styles.input}
             value={name}
-            onChangeText={setName}
+            onChangeText={value => setName(value.replace(/\d/g, ''))}
             placeholder="Full name"
             placeholderTextColor="#9CA3AF"
           />
