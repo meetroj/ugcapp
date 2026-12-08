@@ -85,6 +85,8 @@ yarn-error.log
 *.keystore
 *.jks
 android/gradle.properties
+.env
+.env.*
 
 # ---- Build outputs ----
 android/app/build/
@@ -100,4 +102,3 @@ ios/*.xcworkspace
 
 # ---- Store assets are generated from assests/logo ----
 store-assets/
-config.bat
