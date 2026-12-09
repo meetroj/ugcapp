@@ -1665,7 +1665,6 @@ function BrandPostBrief({
     form.rightsDuration === 'Perpetual'
       ? 'Perpetual rights: +40% suggested'
       : '',
-    form.whitelisting ? 'Whitelisting enabled: +30% suggested' : '',
     form.exclusivity === '90 days' ? '90-day exclusivity: +25% suggested' : '',
     paidAdsSelected ? 'Paid ads allowed: +20% suggested' : '',
   ].filter(Boolean);
@@ -1753,8 +1752,8 @@ function BrandPostBrief({
           form.keyMessage.trim().length >= 10 &&
           !!resolvedCategory(form) &&
           form.objectives.length > 0 &&
-          form.targetAudience.trim().length >= 50 &&
-          form.targetAudience.trim().length <= 200
+          ['All age groups', '20s', '30s', '40s', '50s', '60s+'].includes(form.targetAudience) &&
+          !!form.language.trim()
         );
       if (target === 2)
         return (
@@ -1792,8 +1791,7 @@ function BrandPostBrief({
           draftDateOk &&
           finalDateOk &&
           budget > 0 &&
-          !!form.creatorLevel &&
-          !!form.qualityTier
+          !!form.creatorLevel
         );
       return true;
     },
@@ -1825,9 +1823,8 @@ function BrandPostBrief({
         else if (form.category === OTHER_CATEGORY && !form.customCategory.trim())
           m.push('Type your category');
         if (form.objectives.length === 0) m.push('Campaign objective');
-        const audience = form.targetAudience.trim().length;
-        if (audience < 50 || audience > 200)
-          m.push('Target audience (50–200 characters)');
+        if (!['All age groups', '20s', '30s', '40s', '50s', '60s+'].includes(form.targetAudience)) m.push('Target audience age group');
+        if (!form.language.trim()) m.push('Video language');
       } else if (target === 2) {
         if (!isStepValid(2))
           m.push(
@@ -1877,7 +1874,6 @@ function BrandPostBrief({
           m.push('Edited video date (on or after the raw video date)');
         if (!(budget > 0)) m.push('Budget');
         if (!form.creatorLevel) m.push('Creator level');
-        if (!form.qualityTier) m.push('Quality tier');
       }
       return m;
     },
@@ -1985,12 +1981,8 @@ function BrandPostBrief({
         }`,
         `Usage rights: platforms ${form.platforms.join(', ')}; duration ${
           form.rightsDuration
-        }; exclusivity ${form.exclusivity}; whitelisting ${
-          form.whitelisting ? 'yes' : 'no'
-        }; modification ${form.modificationRights}`,
-        `Creator targeting: level ${form.creatorLevel}; quality ${
-          form.qualityTier
-        }; gender ${form.genderPreference}; city ${form.cityFilter}; niches ${
+        }; exclusivity ${form.exclusivity}; modification ${form.modificationRights}`,
+        `Creator targeting: level ${form.creatorLevel}; gender ${form.genderPreference}; niches ${
           form.nicheTags.join(', ') || 'none'
         }`,
         `Timeline: ship by ${form.productShippingBy}; ${anyEdited ? 'raw video' : 'delivery'} by ${form.draftDeliveryBy}; revisions ${form.revisions}${anyEdited ? `; edited video by ${form.finalDeliveryBy}` : ''}`,
@@ -2048,9 +2040,9 @@ function BrandPostBrief({
           .map(item => `${item.quantity} x ${item.type}`),
         free_revisions: Number(form.revisions || 0),
         creator_level: form.creatorLevel,
-        content_quality_tier: form.qualityTier,
+        content_quality_tier: '',
         gender_preference: form.genderPreference,
-        city_filter: form.cityFilter,
+        city_filter: '',
         creator_niche_tags: form.nicheTags,
         // How many creators this brief hires. The backend multiplies the slot
         // budget by this for the escrow hold and keeps the brief open until all
@@ -2114,7 +2106,7 @@ function BrandPostBrief({
         usage_platforms: form.platforms,
         rights_duration: form.rightsDuration,
         exclusivity: form.exclusivity,
-        whitelisting: form.whitelisting,
+        whitelisting: false,
         modification_rights: form.modificationRights,
         product_type: form.productType,
         // `product_type_detail` is the key the web sends and the backend model
@@ -2643,7 +2635,6 @@ function BrandPostBrief({
         ['Platforms', form.platforms.join(', ')],
         ['Rights duration', form.rightsDuration],
         ['Exclusivity', form.exclusivity],
-        ['Whitelisting', form.whitelisting ? 'Yes' : 'No'],
         ['Modification', form.modificationRights],
       ],
     },
@@ -2651,9 +2642,7 @@ function BrandPostBrief({
       title: 'Creator Targeting',
       rows: [
         ['Minimum level', form.creatorLevel],
-        ['Quality tier', form.qualityTier],
         ['Gender preference', form.genderPreference],
-        ['City filter', form.cityFilter],
         ['Niche tags', list(form.nicheTags)],
       ],
     },
@@ -2916,22 +2905,24 @@ function BrandPostBrief({
                   onChange={next => set('objectives', next)}
                   placeholder="What should this campaign achieve?"
                 />
-                <Field
-                  label="Target audience"
+                <MultiSelectField
+                  label="Target audience age group"
                   required
-                  multiline
-                  value={form.targetAudience}
-                  onChange={v => set('targetAudience', v.slice(0, 200))}
-                  placeholder="Urban women 25-35 interested in clean skincare."
-                  min={50}
-                  max={200}
+                  single
+                  options={['All age groups', '20s', '30s', '40s', '50s', '60s+']}
+                  selected={form.targetAudience ? [form.targetAudience] : []}
+                  onChange={next => set('targetAudience', next[0] || '')}
+                  placeholder="Select an age group"
                 />
                 <ChipGroup
                   label="Video language"
                   required
                   options={LANGUAGES}
-                  selected={[form.language]}
-                  onToggle={v => set('language', v)}
+                  selected={form.language.split(',').map(value => value.trim()).filter(Boolean)}
+                  onToggle={v => {
+                    const selected = form.language.split(',').map(value => value.trim()).filter(Boolean);
+                    set('language', (selected.includes(v) ? selected.filter(value => value !== v) : [...selected, v]).join(', '));
+                  }}
                 />
                 <Segment
                   label="Show the budget to creators?"
@@ -3431,13 +3422,6 @@ function BrandPostBrief({
                   selected={form.exclusivity ? [form.exclusivity] : []}
                   onToggle={v => set('exclusivity', v)}
                 />
-                <Segment
-                  label="Whitelisting / allowlisting"
-                  required
-                  yesLabel="Yes (+30%)"
-                  value={form.whitelisting}
-                  onChange={v => set('whitelisting', v)}
-                />
                 <ChipGroup
                   label="Modification rights"
                   required
@@ -3489,7 +3473,7 @@ function BrandPostBrief({
                     <TouchableOpacity
                       style={styles.stepBtn}
                       onPress={() =>
-                        set('creatorsWanted', Math.min(20, creatorsCount + 1))
+                        set('creatorsWanted', creatorsCount + 1)
                       }
                       accessibilityRole="button"
                       accessibilityLabel="One more creator"
@@ -3512,27 +3496,12 @@ function BrandPostBrief({
                   onToggle={v => set('creatorLevel', v)}
                 />
                 <ChipGroup
-                  label="Content quality tier"
-                  required
-                  options={QUALITY_TIERS}
-                  selected={form.qualityTier ? [form.qualityTier] : []}
-                  onToggle={v => set('qualityTier', v)}
-                />
-                <ChipGroup
                   label="Gender preference"
                   options={GENDER_OPTIONS}
                   selected={
                     form.genderPreference ? [form.genderPreference] : []
                   }
                   onToggle={v => set('genderPreference', v)}
-                />
-                <MultiSelectField
-                  label="City filter"
-                  single
-                  options={CITIES}
-                  selected={form.cityFilter ? [form.cityFilter] : []}
-                  onChange={next => set('cityFilter', next[0] || 'Any City')}
-                  placeholder="Any City"
                 />
                 <MultiSelectField
                   label="Creator niche tags"
@@ -3572,7 +3541,6 @@ function BrandPostBrief({
                   keyboard="numeric"
                   value={String(form.revisions)}
                   onChange={v => set('revisions', Number(v) || 0)}
-                  hint="Extra revisions: Rs. 500 each (Rs. 300 creator, Rs. 200 platform)"
                 />
                 {anyEdited && (
                   <DateField
@@ -3644,11 +3612,6 @@ function BrandPostBrief({
                     />
                   </>
                 )}
-                <Text style={styles.hint}>
-                  This is the amount for ONE video. The total for all videos,
-                  the commission and the listing fee are added up on the
-                  Review step.
-                </Text>
                 </>
                 )}
               </>

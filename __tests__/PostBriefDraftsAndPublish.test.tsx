@@ -42,7 +42,7 @@ const fullDraft = (extra: Record<string, unknown> = {}) => ({
   campaign_hook: 'Show the morning routine',
   key_message: 'Glow starts with a habit',
   objectives: ['Awareness'],
-  target_audience: 'Urban women 25 to 35 who care about skincare and follow beauty creators online.',
+  target_audience: '20s',
   product_category: 'Beauty',
   deliverable_items: [
     { type: 'Reel (9:16, under 30s)', quantity: 1, duration: '15 seconds', aspect_ratios: ['9:16'] },
@@ -258,7 +258,7 @@ test('Publish is blocked with the missing fields named, and nothing is sent', as
   await press('Continue');
   expect(alert).toHaveBeenLastCalledWith(
     'Finish Campaign Basics',
-    expect.stringContaining('Target audience (50–200 characters)'),
+    expect.stringContaining('Target audience age group'),
     expect.any(Array),
   );
   expect(updateCampaign).not.toHaveBeenCalled();

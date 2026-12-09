@@ -248,7 +248,7 @@ const LINK_RE: Record<string, RegExp> = {
   linkedin:
     /^(https?:\/\/)?(www\.)?linkedin\.com\/(in|company|pub|school)\/[\w%.-]+\/?(?:[?#][^\s]*)?$/i,
   instagram:
-    /^(https?:\/\/)?(www\.)?instagram\.com\/[a-z0-9._]+\/?(?:[?#][^\s]*)?$/i,
+    /^(?:(?:https?:\/\/)?(?:www\.)?instagram\.com\/[a-z0-9._]+\/?(?:[?#][^\s]*)?|@[a-z0-9._]{1,30})$/i,
   tiktok:
     /^(https?:\/\/)?(www\.)?tiktok\.com\/@?[\w.-]+\/?(?:[?#][^\s]*)?$|^@[a-z0-9._]{1,30}$/i,
   facebook: /^(https?:\/\/)?(www\.|m\.)?(facebook\.com|fb\.com|fb\.me)\/[^\s]+$/i,
@@ -301,7 +301,7 @@ function linkError(label: string, value: string): string {
 function instagramHandle(value: string): string {
   return String(value || '')
     .trim()
-    .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
+    .replace(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i, '')
     .replace(/^@/, '')
     .replace(/[?#].*$/, '')
     .replace(/\/.*$/, '')
