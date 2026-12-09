@@ -20,10 +20,7 @@ import {
 } from 'react-native';
 import { Text } from '../components/Text';
 import { isOwnStorageUrl, useMediaOpener } from '../components/MediaViewer';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { getChatUnreadCount, getUnreadCount, type AuthUser } from '../api';
@@ -68,7 +65,7 @@ import type {
   WebViewNavigation,
   ShouldStartLoadRequest,
 } from 'react-native-webview/lib/WebViewTypes';
-import { NAV_CLEARANCE, scale, fontScale } from '../theme';
+import { NAV_CLEARANCE, scale, fontScale, bodyFont } from '../theme';
 
 /** Load the local PWA in development so every screen uses the local backend. */
 const SITE_ORIGIN = __DEV__ ? 'http://localhost:3000' : 'https://www.ugcad.io';
@@ -1416,10 +1413,8 @@ function AppBottomNav({
   // The dock is absolutely positioned, so it anchors to the padding box's edge
   // and ignores SafeAreaView's bottom padding. Add the inset back by hand, or
   // the pill sits inside the system gesture bar.
-  const insets = useSafeAreaInsets();
   // Measured width of the pill. The notch has to be centred on the real bar
   // width, which depends on the screen, so it can't be a constant.
-  const [barWidth, setBarWidth] = useState(0);
   type NavItem = {
     label: string;
     icon: NavIconName;
@@ -1477,21 +1472,16 @@ function AppBottomNav({
 
   const businessItems: NavItem[] = [
     {
+      label: 'Home',
+      icon: 'home',
+      path: '/brand-home',
+      matches: ['/brand-home', { path: '/dashboard/business', exact: true }],
+    },
+    {
       label: 'Creators',
       icon: 'creators',
       path: '/dashboard/business/browse-creator',
       matches: ['/dashboard/business/browse-creator', '/browse-approved-gigs'],
-    },
-    {
-      label: 'Campaigns',
-      icon: 'campaigns',
-      path: '/dashboard/business/all-campaigns',
-      matches: [
-        '/dashboard/business/all-campaigns',
-        '/dashboard/business/pending-bids',
-        '/dashboard/business/work-review',
-        '/dashboard/business/shipments',
-      ],
     },
     // Centre action: posting a campaign is the brand's primary job, so it gets
     // the raised "+" instead of a labelled tab.
@@ -1503,23 +1493,16 @@ function AppBottomNav({
       fab: true,
     },
     {
-      label: 'Wallet',
-      icon: 'wallet',
-      path: '/dashboard/business/wallet',
-      matches: ['/dashboard/business/wallet'],
+      label: 'Campaigns',
+      icon: 'campaigns',
+      path: '/dashboard/business/all-campaigns',
+      matches: ['/dashboard/business/all-campaigns', '/dashboard/business/pending-bids', '/dashboard/business/work-review', '/dashboard/business/shipments'],
     },
     {
-      label: 'Profile',
-      icon: 'profile',
-      path: '/app/profile',
-      matches: [
-        '/app/profile',
-        '/app/settings',
-        '/app/privacy-security',
-        '/app/follow-us',
-        '/settings',
-        '/reviews',
-      ],
+      label: 'Messages',
+      icon: 'messages',
+      path: '/messages',
+      matches: ['/messages'],
     },
   ];
 
@@ -1541,7 +1524,7 @@ function AppBottomNav({
 
   const renderItem = (item: NavItem) => {
     const active = isActive(item);
-    const color = active ? ACTIVE_TINT : INACTIVE_TINT;
+    const color = role === 'creator' ? (active ? ACTIVE_TINT : INACTIVE_TINT) : (active ? '#0A0B49' : '#969AB8');
 
     return (
       <TouchableOpacity
@@ -1552,6 +1535,7 @@ function AppBottomNav({
         accessibilityLabel={item.label}
         accessibilityState={{ selected: active }}
       >
+        {role === 'creator' && active && <View style={styles.activeMarker} />}
         <NavIcon name={item.icon} color={color} size={NAV_ICON_SIZE} />
         {/* Name under every icon; the active tab is the white, bold one. */}
         <Text
@@ -1566,30 +1550,19 @@ function AppBottomNav({
 
   return (
     <View
-      style={[styles.navDock, { paddingBottom: scale(10) + insets.bottom }]}
+      style={[styles.navDock, role === 'creator' && styles.creatorDock]}
       pointerEvents="box-none"
     >
       <View
-        style={[styles.bottomNav, !!fabItem && styles.bottomNavNotched]}
-        onLayout={event => setBarWidth(event.nativeEvent.layout.width)}
+        style={[styles.bottomNav, role === 'business' && styles.businessNav]}
       >
         {/* The notched white pill. Only drawn once the width is measured; the
             icons still lay out underneath, so nothing jumps on first paint. */}
-        {!!fabItem && barWidth > 0 && <NavBarShape width={barWidth} />}
         {rowItems.slice(0, splitAt).map(renderItem)}
         {/* Equal-width column under the raised centre button, so all five
             columns share the bar evenly and its label lines up with the rest. */}
         {!!fabItem && (
           <View style={styles.fabSlot} pointerEvents="none">
-            <Text
-              style={[
-                styles.navLabel,
-                { color: isActive(fabItem) ? ACTIVE_TINT : INACTIVE_TINT },
-              ]}
-              numberOfLines={1}
-            >
-              {fabItem.label}
-            </Text>
           </View>
         )}
         {rowItems.slice(splitAt).map(renderItem)}
@@ -1597,7 +1570,7 @@ function AppBottomNav({
 
       {!!fabItem && (
         <TouchableOpacity
-          style={styles.fab}
+            style={styles.fab}
           onPress={() => onNavigate(fabItem.path)}
           accessibilityRole="button"
           accessibilityLabel="Post a campaign"
@@ -1623,12 +1596,13 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: scale(16),
-    paddingBottom: scale(10),
+    paddingHorizontal: scale(8),
+    paddingBottom: scale(4),
     paddingTop: FAB_SIZE / 2,
     backgroundColor: 'transparent',
     alignItems: 'center',
   },
+  creatorDock: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },
   bottomNav: {
     width: '100%',
     // A tablet gets a centred pill, not one stretched across 768pt.
@@ -1644,6 +1618,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: scale(6) },
     elevation: 10,
   },
+  businessNav: { backgroundColor: '#FFFFFF' },
+  activeMarker: { position: 'absolute', top: scale(6), width: scale(20), height: scale(2), borderRadius: scale(1), backgroundColor: '#7B8DFF' },
   // With a notch the white comes from the SVG path instead, so the View itself
   // goes transparent — a solid background would fill the scoop back in. The
   // shadow goes with it: Android draws `elevation` from the background shape,
@@ -1672,11 +1648,12 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   navLabel: {
+    ...bodyFont(500),
     fontSize: fontScale(10),
     fontWeight: '500',
     textAlign: 'center',
   },
-  navLabelActive: { fontWeight: '700' },
+  navLabelActive: { ...bodyFont(700) },
   // Same width as a tab (not a fixed gap) so the five columns are equal; the
   // label sits on the same line as the other tabs' labels.
   fabSlot: {
@@ -1693,8 +1670,8 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: FAB_SIZE,
     height: FAB_SIZE,
-    borderRadius: FAB_SIZE / 2,
-    backgroundColor: FAB_TINT,
+    borderRadius: scale(18),
+    backgroundColor: '#11165A',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#3D4FD8',
