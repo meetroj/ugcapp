@@ -473,7 +473,7 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
       submitting.current = false;
       setSaving(false);
     }
-  }, [dealId, load, ship, token, quote]);
+  }, [dealId, load, ship, shipIssues, token, quote]);
 
   const saveTracking = useCallback(async () => {
     if (!tracking.trim() || !isIsoDate(expected) || saving) return;
