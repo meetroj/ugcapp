@@ -80,7 +80,6 @@ import { useMediaDownload } from '../mediaDownload';
 import WorkRevisionRequest from './WorkRevisionRequest';
 import Video from 'react-native-video';
 import { CONTENT_MAX_WIDTH, scale, fontScale, NAV_CLEARANCE } from '../theme';
-import { campaignRequiresShipment } from '../shipmentStatus';
 
 type Props = {
   token: string;
