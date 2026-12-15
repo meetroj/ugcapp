@@ -129,7 +129,6 @@ export function activeMeta(deal: DealLike): { label: string; color: string } {
   const s = full.toLowerCase();
   if (s.includes('paid') || s.includes('complete')) return { label: 'Paid', color: '#22c55e' };
   if (s.includes('approved')) return { label: 'Approved', color: '#22c55e' };
-  if (isOfferPending(deal)) return activeMeta(deal);
   if (s.includes('revision')) return { label: 'Revision Requested', color: '#f97316' };
   if (s.includes('submitted') || (s.includes('await') && s.includes('review'))) {
     return { label: 'In Review', color: '#f59e0b' };
@@ -400,6 +399,7 @@ export function workStatusMeta(
   const s = stateKey(deal?.current_state);
   if (campaign.booking_status === 'pending_creator') return { label: 'Booking Request', color: '#4452f0' };
   if (campaign.booking_status === 'price_revision') return { label: 'Price Sent - Awaiting Brand', color: '#f59e0b' };
+  if (isOfferPending(deal)) return activeMeta(deal);
   if (s.includes('revision')) return { label: 'Revision Requested', color: '#f97316' };
   if (s.includes('paid') || s === 'completed') return { label: 'Completed', color: '#22c55e' };
   if (s.includes('cancel')) return { label: 'Cancelled', color: '#ef4444' };
