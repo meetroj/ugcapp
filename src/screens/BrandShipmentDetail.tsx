@@ -389,7 +389,7 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
   }, [requesting, ship.pincode]);
 
   /** Everything the backend requires but the form has not been given. */
-  const shipIssues = (): string[] => {
+  const shipIssues = useCallback((): string[] => {
     const missingFields: string[] = [];
     if (ship.description.trim().length < 3) missingFields.push('Product description');
     if (!(Number(ship.weight) > 0)) missingFields.push('Weight in kg');
@@ -401,7 +401,7 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
     if (!ship.state.trim()) missingFields.push('Pickup state');
     if (!/^[1-9][0-9]{5}$/.test(ship.pincode)) missingFields.push('6-digit pincode');
     return missingFields;
-  };
+  }, [ship]);
 
   const submitRequest = useCallback(async () => {
     if (submitting.current) return;
