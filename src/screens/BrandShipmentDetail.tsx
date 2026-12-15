@@ -1,3 +1,4 @@
+import { canUseShipping } from '../dealRoom';
 import { useLiveEffect } from "../liveUpdates";
 import { Alert } from '../components/AppAlert';
 /**
@@ -28,7 +29,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import {
   ApiError,
   NetworkError,
-  getShipment,
+  getShipment, getBusinessDeals,
   getShippingAccountAddress,
   getShippingQuote,
   ShippingQuote,
@@ -252,6 +253,7 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
   // description and weight required, dimensions optional, pickup address
   // required in full.
   const [requesting, setRequesting] = useState(false);
+  const [shippingAllowed, setShippingAllowed] = useState(false);
   const [quoteState, setQuoteState] = useState<{ key: string; value: ShippingQuote } | null>(null);
   const [ship, setShip] = useState({
     description: '',
@@ -274,6 +276,12 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
 
   const load = useCallback(async () => {
     try {
+      const deals = await getBusinessDeals(token);
+      const deal = deals.find((d: any) => String(d.campaign?.id || d.campaign_id) === campaignId
+        && (!creatorId || String(d.creator?.id || d.creator_id) === creatorId));
+      const allowed = !!deal && canUseShipping(deal);
+      setShippingAllowed(allowed);
+      if (!allowed) { setShipment(null); setLoadError(''); return; }
       setShipment(await getShipment(token, campaignId, creatorId));
       setMissing(false);
       setLoadError('');
@@ -465,7 +473,7 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
       submitting.current = false;
       setSaving(false);
     }
-  }, [dealId, load, ship, token, quote]);
+  }, [dealId, load, ship, shipIssues, token, quote]);
 
   const saveTracking = useCallback(async () => {
     if (!tracking.trim() || !isIsoDate(expected) || saving) return;
@@ -506,7 +514,7 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
       const target = resolveMediaUrl(url);
       if (target) media.open(target);
     },
-    [media.open],
+    [media],
   );
 
   const banner = bannerFor(shipment);
@@ -547,6 +555,8 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
           <SkeletonBanner height={110} />
           <SkeletonList count={3} lines={2} />
         </View>
+      ) : !shippingAllowed && !loadError ? (
+        <View style={styles.content}><Text>Shipping is available only after a physical-product deal is accepted.</Text></View>
       ) : (
         <ScrollView
           contentContainerStyle={styles.content}
@@ -826,7 +836,7 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
       {/* Request a shipment. Scrolls, because the pickup address makes this
           taller than the keyboard leaves room for. */}
       <Modal
-        visible={requesting}
+        visible={requesting && shippingAllowed}
         transparent
         animationType="fade"
         onRequestClose={() => setRequesting(false)}
@@ -987,7 +997,7 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
       {/* Tracking editor. POST /api/shipment/update takes the campaign id, so
           the same call covers both adding and correcting these three. */}
       <Modal
-        visible={editing}
+        visible={editing && shippingAllowed}
         transparent
         animationType="fade"
         onRequestClose={() => setEditing(false)}

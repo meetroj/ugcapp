@@ -1,3 +1,4 @@
+import { canUseShipping } from '../dealRoom';
 import { useLiveEffect } from "../liveUpdates";
 /**
  * Manage Shipment — the native replacement for the web
@@ -20,7 +21,7 @@ import { Text, TextInput } from '../components/Text';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import AppHeader from '../components/AppHeader';
 import { SkeletonList } from '../components/Skeleton';
-import { ApiError, NetworkError, getCampaigns, getShipment } from '../api';
+import { ApiError, NetworkError, getCampaigns, getBusinessDeals, getShipment } from '../api';
 import { isMockShipment, needsShipment, shipmentStatus } from '../shipmentStatus';
 import { CONTENT_MAX_WIDTH, NAV_CLEARANCE, scale, fontScale } from '../theme';
 
@@ -153,7 +154,7 @@ function BrandShipments({
 
   const load = useCallback(async () => {
     try {
-      const list = await getCampaigns(token);
+      const [list, deals] = await Promise.all([getCampaigns(token), getBusinessDeals(token)]);
 
       // Same set as the website: briefs that need a physical shipment. Ones
       // with no creator yet stay listed as "Awaiting creator".
@@ -171,8 +172,13 @@ function BrandShipments({
           ? hired.map((id: string) => ({ campaign, creatorId: id, hasCreator }))
           : [{ campaign, creatorId: undefined as string | undefined, hasCreator }];
       });
+      const eligible = pairs.filter(({ campaign, creatorId }) => {
+        const deal = deals.find((d: any) => String(d.campaign?.id || d.campaign_id) === String(campaign.id)
+          && (!creatorId || String(d.creator?.id || d.creator_id) === creatorId));
+        return deal ? canUseShipping(deal) : campaign.visibility !== 'private';
+      });
       const built = await Promise.all(
-        pairs.map(async ({ campaign, creatorId, hasCreator }) => {
+        eligible.map(async ({ campaign, creatorId, hasCreator }) => {
           const campaignId = String(campaign.id ?? '');
           let shipment: Record<string, any> | null = null;
           if (hasCreator) {
