@@ -142,6 +142,7 @@ function BrandShipments({
 }: Props) {
   const [rows, setRows] = useState<Row[]>([]);
   const [tab, setTab] = useState('all');
+  const [work, setWork] = useState('all');
   const [query, setQuery] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [from, setFrom] = useState('');
@@ -243,6 +244,8 @@ function BrandShipments({
     const needle = query.trim().toLowerCase();
     return [...rows].sort((a, b) => !a.at ? (!b.at ? 0 : 1) : !b.at ? -1 : oldest ? a.at - b.at : b.at - a.at).filter(row => {
       const state = statusOf(row).key;
+      if (work === 'todo' && !['ready', 'awaiting', 'pickup'].includes(state)) return false;
+      if (work === 'done' && state !== 'delivered') return false;
       if (tab === 'pending' ? !['ready', 'awaiting', 'pickup'].includes(state) : tab !== 'all' && state !== tab) return false;
       const d = row.startedAt ? new Date(row.startedAt) : null;
       const date = d && !Number.isNaN(d.getTime()) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '';
@@ -255,7 +258,7 @@ function BrandShipments({
         String(row.shipment?.courier_name || '').toLowerCase().includes(needle)
       );
     });
-  }, [query, rows, tab, from, to, oldest]);
+  }, [query, rows, tab, from, to, oldest, work]);
 
   const countFor = useCallback(
     (key: string) =>
@@ -291,7 +294,7 @@ function BrandShipments({
               <TouchableOpacity
                 key={item.key}
                 style={[styles.tab, active && styles.tabActive]}
-                onPress={() => setTab(item.key)}
+                onPress={() => { setTab(item.key); setWork('all'); }}
                 accessibilityRole="button"
                 hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
               >
@@ -319,6 +322,13 @@ function BrandShipments({
         <View style={styles.searchWrap}>
           <TouchableOpacity onPress={() => setFiltersOpen(v => !v)} accessibilityRole="button" accessibilityLabel="Filter shipments"><Text style={styles.tabText}>Filter</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setOldest(v => !v)} accessibilityRole="button"><Text style={styles.tabText}>{oldest ? 'Oldest first' : 'Newest first'}</Text></TouchableOpacity>
+        </View>
+        <View style={styles.searchWrap}>
+          {[['all', 'All work'], ['todo', 'Need to do'], ['done', 'Done']].map(([key, label]) => (
+            <TouchableOpacity key={key} style={[styles.tab, work === key && styles.tabActive]} onPress={() => { setWork(key); setTab('all'); }} accessibilityRole="button" accessibilityState={{ selected: work === key }}>
+              <Text style={[styles.tabText, work === key && styles.tabTextActive]}>{label}</Text>
+            </TouchableOpacity>
+          ))}
         </View>
         {filtersOpen && <View style={styles.searchWrap}>
           <TextInput style={styles.search} accessibilityLabel="Process started from" placeholder="From YYYY-MM-DD" value={from} onChangeText={setFrom} />

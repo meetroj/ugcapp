@@ -1,3 +1,4 @@
+import { creatorNetPayable } from '../dealRoom';
 import PrivateBriefResponse from './PrivateBriefResponse';
 import VideoPreview from '../components/VideoPreview';
 import { Alert } from '../components/AppAlert';
@@ -480,6 +481,8 @@ function DealDetails({
 
   // Escrow when funded, else the brief's budget or the bid (not "Rs. 0" for an unfunded deal).
   const budget = dealAmount(deal) || campaign.budget;
+  const pendingOffer = isOfferPending(deal);
+  const payout = creatorNetPayable(pendingOffer ? { creator_commission_percent: escrow.creator_commission_percent } : escrow, Number(budget) || 0);
 
   const timeline = useMemo(() => {
     const feed: any[] = Array.isArray(deal.activity_feed)
@@ -888,7 +891,7 @@ function DealDetails({
             return (
               <View key={`${line}-${index}`} style={styles.changeRow}>
                 <Text style={styles.changeTick}>
-                  {response && accepted.has(line.toLowerCase()) ? '✓' : '•'}
+                  {`${index + 1}${response && accepted.has(line.toLowerCase()) ? ' ✓' : ''}`}
                 </Text>
                 <Text style={styles.changeText}>
                   {!!change.timestamp && <Text style={styles.changeChip}>{`${change.timestamp} `}</Text>}
@@ -1468,7 +1471,7 @@ function DealDetails({
             <Accordion
               icon="wallet"
               title="Payment / Escrow"
-              subtitle={`Escrow secured • ${money(escrow.held_amount)}`}
+              subtitle={`${pendingOffer ? "Proposed price" : "Escrow secured"} • ${money(pendingOffer ? budget : escrow.held_amount)}`}
             >
               <Text style={styles.bodyText}>
                 Open the Payments tab for the full breakdown.
@@ -1742,20 +1745,20 @@ function DealDetails({
           <>
             <View style={styles.card}>
               <View style={styles.escrowHead}>
-                <Text style={styles.sectionTitle}>Escrow Status</Text>
+                <Text style={styles.sectionTitle}>{pendingOffer ? 'Proposed payment' : 'Escrow Status'}</Text>
                 <View style={styles.securedPill}>
                   <Glyph name="shield" color="#16A34A" />
                   <Text style={styles.securedText}>
-                    {escrow.status === 'released' ? 'Released' : 'Secured'}
+                    {pendingOffer ? 'Awaiting acceptance' : escrow.status === 'released' ? 'Released' : 'Secured'}
                   </Text>
                 </View>
               </View>
 
               <Text style={styles.escrowAmount}>
-                {money(escrow.held_amount)}
+                {money(pendingOffer ? budget : escrow.held_amount)}
               </Text>
               <Text style={styles.escrowHint}>
-                Funds are held securely in escrow
+                {pendingOffer ? 'Funds are secured after the offer is accepted.' : 'Funds are held securely in escrow'}
               </Text>
 
               <View style={styles.escrowTrack}>
@@ -1774,7 +1777,7 @@ function DealDetails({
 
               <View style={styles.divider} />
 
-              <KeyValue label="Escrow Held" value={money(escrow.held_amount)} />
+              <KeyValue label={pendingOffer ? "Proposed price" : "Escrow Held"} value={money(pendingOffer ? budget : escrow.held_amount)} />
               {deductions.map((item, index) => (
                 <KeyValue
                   key={item.label || index}
@@ -1782,7 +1785,7 @@ function DealDetails({
                   value={`- ${money(item.amount)}`}
                 />
               ))}
-              <KeyValue label="Net Payable" value={money(escrow.net_payable)} />
+              <KeyValue label={pendingOffer ? "Estimated payout" : "Net Payable"} value={money(payout)} />
               <KeyValue
                 label="Estimated Payout"
                 value={
@@ -1810,7 +1813,7 @@ function DealDetails({
                   </View>
                   <View>
                     <Text style={styles.txAmount}>
-                      {money(escrow.held_amount)}
+                      {money(pendingOffer ? budget : escrow.held_amount)}
                     </Text>
                     <View style={[styles.badgePill, styles.badgeDone]}>
                       <Text

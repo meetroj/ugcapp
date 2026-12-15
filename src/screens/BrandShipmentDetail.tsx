@@ -1,3 +1,4 @@
+import { shipmentLabelState } from '../shipmentStatus';
 import { canUseShipping } from '../dealRoom';
 import { useLiveEffect } from "../liveUpdates";
 import { Alert } from '../components/AppAlert';
@@ -129,6 +130,9 @@ export function bannerFor(shipment: Shipment | null): {
 
 /** What the brand should expect next, per status (the website's "What to do next"). */
 function noteFor(shipment: Shipment | null): { title: string; body: string } {
+  const label = shipmentLabelState(shipment);
+  if (label.addressPending) return { title: label.label, body: label.guidance };
+  if (label.canDownload && !['shipped', 'in_transit', 'delivered', 'received'].includes(String(shipment?.status))) return { title: 'Label ready', body: label.guidance };
   switch (shipmentStatus(shipment).key) {
     case 'delivered':
       return {
@@ -672,7 +676,7 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
                     </Text>
                   </View>
                 </View>
-                {!!shipment?.label_url && !mock && (
+                {shipmentLabelState(shipment).canDownload && (
                   <TouchableOpacity
                     style={styles.linkRow}
                     onPress={() => openUrl(shipment?.label_url)}

@@ -41,6 +41,24 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+test('work filters separate delivered products from products still needing dispatch', async () => {
+  route([
+    ['/api/campaigns', ok([
+      { id: 'pending', title: 'Needs dispatch', requires_shipment: true, selected_creator: 'u1', status: 'active' },
+      { id: 'done', title: 'Arrived product', requires_shipment: true, selected_creator: 'u2', status: 'active' },
+    ])],
+    ['/api/shipment/pending', fail(404)],
+    ['/api/shipment/done', ok({ status: 'delivered' })],
+  ]);
+  await act(async () => { tree = Renderer.create(<BrandShipments token="t" onBack={() => {}} onNavigate={() => {}} />); });
+  act(() => pressable('Done').props.onPress());
+  expect(allText()).toContain('Arrived product');
+  expect(allText()).not.toContain('Needs dispatch');
+  act(() => pressable('Need to do').props.onPress());
+  expect(allText()).toContain('Needs dispatch');
+  expect(allText()).not.toContain('Arrived product');
+});
+
 test('status comes from the real backend status, not from having a tracking number', () => {
   expect(shipmentStatus(null, false).key).toBe('nocreator');
   expect(shipmentStatus(null).label).toBe('Ready to ship');

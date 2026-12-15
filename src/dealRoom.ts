@@ -109,7 +109,10 @@ export function splitHub<T extends DealLike>(deals: T[]) {
 
 /** What the card shows: escrow held, else the booking budget, else the bid. */
 export function dealAmount(deal: DealLike): number {
+  const terms = deal?.private_offer?.card?.fields || {};
+  const proposed = [deal?.private_offer?.proposed_amount, terms.modified_price, deal?.campaign?.proposed_amount, terms.price, terms.amount];
   const candidates = [
+    ...(isOfferPending(deal) ? proposed : []),
     deal?.escrow?.held_amount,
     deal?.campaign?.budget_max,
     deal?.campaign?.budget_min,
@@ -460,4 +463,12 @@ export function fullBriefRows(fb: DealLike | null | undefined): { label: string;
   return rows
     .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '')
     .map(([label, value]) => ({ label, value: String(value) }));
+}
+
+export function creatorNetPayable(escrow: Record<string, any>, gross: number) {
+  if (escrow.net_payable != null) return Number(escrow.net_payable);
+  const deductions: Array<Record<string, any>> = escrow.deductions || [];
+  const hasCommission = deductions.some(item => /commission|platform fee/i.test(item.label || ''));
+  const commission = hasCommission ? 0 : Number(escrow.commission_amount ?? gross * Number(escrow.creator_commission_percent ?? 20) / 100);
+  return Math.max(0, Math.round((gross - commission - deductions.reduce((sum, item) => sum + Number(item.amount || 0), 0)) * 100) / 100);
 }

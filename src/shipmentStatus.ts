@@ -79,6 +79,8 @@ export function shipmentStatus(shipment: Doc, hasCreator = true): ShipStatus {
     return { key: 'ready', label: 'Ready to ship', bg: '#EEEFFF', fg: '#4C4DD6' };
   }
   const raw = String(shipment?.status || '').toLowerCase();
+  const label = shipmentLabelState(shipment);
+  if (label.addressPending) return { key: 'awaiting', label: label.label, bg: '#FFF3DF', fg: '#B4741B' };
   if (raw === 'delivered' || raw === 'received' || shipment?.received_at) {
     return { key: 'delivered', label: 'Delivered', bg: '#E2F7EE', fg: '#0F7B43' };
   }
@@ -126,4 +128,17 @@ export async function lookupPincode(pin: string): Promise<{ city: string; state:
   } catch {
     return null;
   }
+}
+
+export function shipmentLabelState(shipment: Doc) {
+  const status = String(shipment?.status || '').toLowerCase();
+  const moving = ['shipped', 'in_transit', 'delivered', 'received'].includes(status);
+  const missingPickup = !moving && status === 'awaiting_pickup_address';
+  const missingDelivery = !moving && (['awaiting_creator_address', 'awaiting_delivery_address'].includes(status) || shipment?.awaiting_creator_address === true);
+  const addressPending = missingPickup || missingDelivery;
+  const canDownload = !!shipment?.label_url && !isMockShipment(shipment) && !addressPending && !['cancelled', 'canceled', 'failed'].includes(status);
+  const guidance = missingPickup ? 'Submit your pickup address before the shipping label can be used.'
+    : missingDelivery ? 'Waiting for the creator to confirm their delivery address before the shipping label can be used.'
+      : canDownload && !moving ? 'Download and print the label, attach it to your package, and keep it ready for courier pickup.' : '';
+  return { addressPending, canDownload, guidance, label: missingPickup ? 'Awaiting pickup address' : missingDelivery ? 'Awaiting address' : '' };
 }

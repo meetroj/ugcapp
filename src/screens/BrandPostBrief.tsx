@@ -593,6 +593,7 @@ type FormState = {
   avoidFilters: boolean;
   filterTypes: string;
   avoidText: string;
+  background: string;
   tones: string[];
   pacing: string;
   referenceVideos: string[];
@@ -665,6 +666,7 @@ const initialForm: FormState = {
   avoidFilters: false,
   filterTypes: '',
   avoidText: '',
+  background: '',
   tones: [],
   pacing: 'No preference',
   referenceVideos: [''],
@@ -778,6 +780,7 @@ export function campaignToForm(
     filterTypes: str(c.filter_types_text),
     avoidText: str(c.avoid_text),
     // Section 5: Style Guidance
+    background: str(c.background, String(c.brief_text || '').match(/^Background: (.*)$/m)?.[1] || ''),
     tones: arr(c.tone_tags),
     pacing: str(c.pacing || c.tone_reference, initialForm.pacing),
     musicPreference: str(c.music_preference, initialForm.musicPreference),
@@ -1930,6 +1933,7 @@ function BrandPostBrief({
         `Objectives: ${form.objectives.join(', ')}`,
         `Target audience: ${form.targetAudience}`,
         `Video language: ${form.language}`,
+        `Background: ${form.background.trim() || "Creator choice"}`,
         `Budget visibility: ${
           form.budgetVisible
             ? 'Visible to creators'
@@ -2030,6 +2034,7 @@ function BrandPostBrief({
         campaign_hook: form.campaignHook,
         key_message: form.keyMessage,
         what_not_to_do: avoidRules,
+        background: form.background.trim(),
         tone_reference: form.pacing,
         tone_tags: form.tones,
         video_format: primary.type,
@@ -2618,6 +2623,7 @@ function BrandPostBrief({
     {
       title: 'Style Guidance',
       rows: [
+        ['Background', form.background.trim() || 'Creator choice'],
         ['Tone', form.tones.join(', ')],
         ['Pacing', form.pacing],
         [
@@ -3269,6 +3275,10 @@ function BrandPostBrief({
 
             {step === 5 && (
               <>
+                <View style={styles.field}>
+                  <Text style={styles.fieldLabel}>Background / filming location</Text>
+                  <TextInput style={styles.input} accessibilityLabel="Custom background" placeholder="e.g. Inside our café, shop, home or studio" value={form.background} onChangeText={value => set('background', value)} maxLength={200} />
+                </View>
                 <MultiSelectField
                   label="Tone"
                   required
