@@ -197,3 +197,19 @@ describe('Notification feed', () => {
     expect(byLabel(second, 'Close notifications')).toBeTruthy();
   });
 });
+
+
+test('notification rows reset immediately when the signed-in token changes', async () => {
+  (getNotifications as jest.Mock).mockResolvedValueOnce([{ id: 'old', title: 'Old account notice', read: false }]);
+  let tree: any;
+  await act(async () => { tree = Renderer.create(<NotificationFeed token="old-account" visible onClose={() => {}} />); });
+  expect(allText(tree)).toContain('Old account notice');
+  let resolveNew: (value: any) => void = () => {};
+  (getNotifications as jest.Mock).mockReturnValue(new Promise(resolve => { resolveNew = resolve; }));
+  await act(async () => { tree.update(<NotificationFeed token="new-account" visible onClose={() => {}} />); });
+  expect(allText(tree)).not.toContain('Old account notice');
+  await act(async () => { resolveNew([{ id: 'new', title: 'New account notice', read: false }]); });
+  expect(allText(tree)).toContain('New account notice');
+  expect(allText(tree)).not.toContain('Old account notice');
+  await act(async () => tree.unmount());
+});

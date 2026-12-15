@@ -61,10 +61,14 @@ export function bookingStage(deal: DealLike | null | undefined): BookingStage {
   }
 }
 
+export const isOfferPending = (deal: DealLike | null | undefined) => Boolean(deal?.private_offer?.pending)
+  || /awaiting (creator|brand) response/.test(stateKey(deal?.current_state))
+  || ['pending_creator', 'price_revision'].includes(deal?.campaign?.booking_status);
+
 /** A booking the creator still has to answer, or has countered (hub "Requested"). */
 export const isRequested = (deal: DealLike) => {
   const stage = bookingStage(deal);
-  return stage === 'respond' || stage === 'counter_sent';
+  return isOfferPending(deal) || stage === 'respond' || stage === 'counter_sent';
 };
 
 /** Declined or cancelled: not shown under Active. */
@@ -120,10 +124,12 @@ export function dealAmount(deal: DealLike): number {
 
 /** Short label + colour for an active deal (MyDealsHubPage.activeMeta). */
 export function activeMeta(deal: DealLike): { label: string; color: string } {
+  if (isOfferPending(deal)) return { label: deal?.private_offer?.is_counter || deal?.campaign?.booking_status === 'price_revision' ? 'Counteroffer pending' : 'Awaiting response', color: '#f59e0b' };
   const full = String(deal?.current_state || 'Active');
   const s = full.toLowerCase();
   if (s.includes('paid') || s.includes('complete')) return { label: 'Paid', color: '#22c55e' };
   if (s.includes('approved')) return { label: 'Approved', color: '#22c55e' };
+  if (isOfferPending(deal)) return activeMeta(deal);
   if (s.includes('revision')) return { label: 'Revision Requested', color: '#f97316' };
   if (s.includes('submitted') || (s.includes('await') && s.includes('review'))) {
     return { label: 'In Review', color: '#f59e0b' };
@@ -144,12 +150,22 @@ export function activeMeta(deal: DealLike): { label: string; color: string } {
 /* ------------------------------- shipping ------------------------------- */
 
 /** Does a physical product travel on this deal? */
-export const hasShipping = (deal: DealLike) =>
-  Boolean(
-    deal?.shipment?.required ||
-      deal?.campaign?.requires_shipment ||
-      deal?.requires_shipment,
-  );
+export const campaignRequiresShipment = (campaign: DealLike | null = {}) => {
+  if (!campaign) return false;
+  const productType = String(campaign.product_type || '').trim().toLowerCase();
+  if (['digital', 'service', 'other'].includes(productType)) return false;
+  return productType === 'physical' || campaign.requires_shipment === true
+    || campaign.shipment_required === true || campaign.shipment_option === 'yes';
+};
+
+export const hasShipping = (deal: DealLike) => campaignRequiresShipment({
+  ...deal?.campaign,
+  requires_shipment: deal?.shipment?.required || deal?.campaign?.requires_shipment || deal?.requires_shipment || deal?.can_mark_received,
+});
+
+export const canUseShipping = (deal: DealLike) => hasShipping(deal)
+  && deal?.can_use_shipping !== false && !isOfferPending(deal) && !isDeadDeal(deal)
+  && !['draft', 'pending_approval', 'rejected', 'cancelled', 'banned', 'paused'].includes(deal?.campaign?.status);
 
 /**
  * The payload sends `can_mark_received`, `shipment.courier_status` and
@@ -158,7 +174,7 @@ export const hasShipping = (deal: DealLike) =>
  * exist, so "Mark received" never showed.
  */
 export const canMarkReceived = (deal: DealLike) =>
-  Boolean(deal?.can_mark_received) && !deal?.receipt?.received_at;
+  canUseShipping(deal) && Boolean(deal?.can_mark_received) && !deal?.receipt?.received_at;
 
 export const canReportDamage = (deal: DealLike) =>
   canMarkReceived(deal) || Boolean(deal?.can_report_damage);
@@ -222,6 +238,8 @@ export function primaryAction(deal: DealLike | null | undefined): PrimaryAction 
   if (status === 'cancelled' || s === 'cancelled') {
     return { label: 'Deal Cancelled', type: 'passive', disabled: true };
   }
+  if (isOfferPending(deal)) return { label: deal.private_offer?.party === 'brand' || s.includes('awaiting brand') ? 'Counteroffer pending' : 'Accept or decline the brief', type: 'passive', disabled: true };
+  if (hasShipping(deal) && !canUseShipping(deal)) return { label: 'Waiting for deal acceptance', type: 'passive', disabled: true };
   if (isDamageState(deal)) return { label: 'Add Evidence', type: 'add_evidence', disabled: false };
   if (isState(deal, 'Paid - Complete')) return { label: 'Archive Deal', type: 'archive', disabled: false };
   if (isState(deal, 'Delivered - Awaiting Receipt Confirmation')) {
@@ -355,6 +373,7 @@ export const workStages = (deal: DealLike) =>
 
 /** Index into workStages(); derived from the state because the payload has no stage number. */
 export function workStageIndex(deal: DealLike): number {
+  if (isOfferPending(deal)) return 0;
   const stages = workStages(deal);
   const at = (label: string) => Math.max(0, stages.indexOf(label));
   const s = stateKey(deal?.current_state);

@@ -285,6 +285,7 @@ function App(): React.JSX.Element {
         />
       ) : (
         <WebShell
+          key={`${session.user_id}:${session.role}:${session.token}`}
           token={session.token}
           session={session}
           onLogout={handleLogout}

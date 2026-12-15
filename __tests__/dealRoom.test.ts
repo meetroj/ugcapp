@@ -1,5 +1,5 @@
 import {
-  activeMeta,
+  activeMeta, canUseShipping, isOfferPending,
   bookingStage,
   canEscalate,
   canMarkReceived,
@@ -300,4 +300,25 @@ describe('full brief rows', () => {
 test('a private brief the creator has not answered yet offers no Submit button', () => {
   const awaiting = { current_state: 'Awaiting Creator Response', primary_next_action: 'Accept or decline the brief', can_submit_content: false };
   expect(primaryAction(awaiting)).toMatchObject({ type: 'passive', disabled: true, label: 'Accept or decline the brief' });
+});
+
+
+test.each(['digital', 'service', 'other'])('nonphysical %s overrides stale shipment flags', product_type => {
+  const d = deal({ campaign: { product_type, requires_shipment: true, shipment_required: true }, shipment: { required: true } });
+  expect(hasShipping(d)).toBe(false);
+  expect(canUseShipping(d)).toBe(false);
+  expect(workStages(d)).not.toContain('Shipment');
+});
+
+test.each([
+  { private_offer: { pending: true, is_counter: true } },
+  { current_state: 'Awaiting Brand Response' },
+  { campaign: { requires_shipment: true, booking_status: 'pending_creator' } },
+  { campaign: { requires_shipment: true, booking_status: 'price_revision' } },
+])('pending offers lock shipping and content even with stale flags: %j', extra => {
+  const d = deal({ current_state: 'Received - Content in Progress', can_submit_content: true, shipment: { required: true }, ...extra });
+  expect(isOfferPending(d)).toBe(true);
+  expect(canUseShipping(d)).toBe(false);
+  expect(primaryAction(d).type).toBe('passive');
+  expect(activeMeta(d).label).not.toMatch(/filming|in progress/i);
 });
