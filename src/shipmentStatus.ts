@@ -1,3 +1,5 @@
+import { campaignRequiresShipment } from './dealRoom';
+export { campaignRequiresShipment } from './dealRoom';
 /**
  * Shipment helpers shared by the brand's shipments list and detail screens, so
  * both read the same backend fields the website does (BusinessDashboard.js
@@ -26,12 +28,13 @@ const REAL_STATUSES = [
 ];
 
 /** The backend refuses shipping for these ("closed and cannot request shipment"). */
-const CLOSED = ['draft', 'rejected', 'cancelled', 'banned'];
+const CLOSED = ['draft', 'pending_approval', 'paused', 'rejected', 'cancelled', 'banned'];
 
 /** Campaigns that need a physical shipment (website: requires_shipment or shipment_option yes). */
 export const needsShipment = (campaign: Doc) =>
   !!campaign &&
-  (!!campaign.requires_shipment || campaign.shipment_option === 'yes') &&
+  campaignRequiresShipment(campaign) &&
+  !['pending_creator', 'price_revision', 'declined'].includes(campaign.booking_status) &&
   !CLOSED.includes(String(campaign.status || '').toLowerCase());
 
 /** A stale or empty record still needs shipping, so it is not a real shipment. */

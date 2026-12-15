@@ -24,6 +24,7 @@ function route(routes: [string, any][]) {
     for (const [match, res] of routes) {
       if (url.includes(match)) return typeof res === 'function' ? res(url, init) : res;
     }
+    if (url.includes('/api/deals/business')) return ok([{ campaign: { id: 'C1', product_type: 'physical' }, creator: { id: 'creator' }, can_use_shipping: true }]);
     return fail(404);
   });
 }
@@ -211,4 +212,12 @@ test('a failed shipment load is not shown as "Shipment requested"', async () => 
   expect(tree.root.findAll(n => n.props.testID === 'shipment-error').length).toBeGreaterThan(0);
   expect(allText()).toContain("Couldn't load this shipment");
   expect(byTestId('shipment-retry')).toBeTruthy();
+});
+
+
+test('direct shipment links do not show shipping actions for unaccepted deals', async () => {
+  route([['/api/deals/business', ok([{ campaign: { id: 'C1', product_type: 'physical' }, private_offer: { pending: true }, can_use_shipping: false }])]]);
+  await act(async () => { tree = Renderer.create(<BrandShipmentDetail token="t" campaignId="C1" onBack={() => {}} />); });
+  expect(allText()).toContain('only after a physical-product deal is accepted');
+  expect(calls.some(c => c.url.includes('/api/shipment/'))).toBe(false);
 });
