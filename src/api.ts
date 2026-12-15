@@ -1899,6 +1899,11 @@ export async function confirmShipmentReceived(
 }
 
 /** Brand asks the creator to ship a product sample for a deal. */
+export type ShippingQuote = { id: string; amount: number; currency: string; wallet_balance: number; sufficient_balance: boolean; is_test: boolean; expires_at: string };
+export async function getShippingQuote(token: string, dealId: string, payload: Record<string, unknown>): Promise<ShippingQuote> {
+  return send(token, 'POST', `/api/deals/${encodeURIComponent(dealId)}/shipping-quote`, payload);
+}
+
 export async function requestShipment(
   token: string,
   dealId: string,

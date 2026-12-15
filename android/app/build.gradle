@@ -87,8 +87,8 @@ android {
         applicationId "com.ugcapp"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 26
-        versionName "1.2.16"
+        versionCode 27
+        versionName "1.2.17"
     }
     signingConfigs {
         debug {

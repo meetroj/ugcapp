@@ -79,6 +79,7 @@ import { useMediaDownload } from '../mediaDownload';
 import WorkRevisionRequest from './WorkRevisionRequest';
 import Video from 'react-native-video';
 import { CONTENT_MAX_WIDTH, scale, fontScale, NAV_CLEARANCE } from '../theme';
+import { campaignRequiresShipment } from '../shipmentStatus';
 
 type Props = {
   token: string;
@@ -675,7 +676,7 @@ function BrandCampaignDetail({
               try {
                 const result = await selectCreator(token, campaignId, creatorId);
                 // Only a physical brief has a product to ship.
-                const ship = campaign?.requires_shipment || campaign?.shipment_required;
+                const ship = campaignRequiresShipment(campaign);
                 if (hireUnfunded(result)) {
                   // A short wallet still hires; prompt (not block) to fund the escrow.
                   Alert.alert('Hired', hireUnfundedMessage(result, who), [
@@ -1023,7 +1024,10 @@ function BrandCampaignDetail({
   const activeDeal = findCreatorDeal(deals, campaignId, activeId);
   // Progress follows that creator's own deal (as the website does); a brief
   // with no deal yet falls back to the campaign status.
-  const current = dealProgressStep(activeDeal, STAGES.length) ?? stageIndex(campaign);
+  const needsShipping = campaignRequiresShipment(campaign);
+  const stages = needsShipping ? STAGES : STAGES.filter(stage => !['product_shipped', 'product_received'].includes(stage.key));
+  const fullCurrent = dealProgressStep(activeDeal, STAGES.length) ?? stageIndex(campaign);
+  const current = needsShipping ? fullCurrent : fullCurrent === 0 ? 0 : Math.max(1, fullCurrent - 2);
   // On a multi-creator brief only the active creator's submissions are shown.
   const workShown =
     hiredList.length > 1 && activeId
@@ -1070,9 +1074,6 @@ function BrandCampaignDetail({
         })}
       </ScrollView>
     ) : null;
-  const needsShipping = !!(
-    campaign.requires_shipment || campaign.shipment_required
-  );
 
   return (
     <View style={styles.screen}>
@@ -1728,7 +1729,7 @@ function BrandCampaignDetail({
                   <View style={styles.cardHeadRight}>
                     {!progressOpen && (
                       <Text style={styles.cardHeadHint}>
-                        {STAGES[current]?.label || 'Completed'}
+                        {stages[current]?.label || 'Completed'}
                       </Text>
                     )}
                     <View style={styles.cardChevron}>
@@ -1741,7 +1742,7 @@ function BrandCampaignDetail({
                   </View>
                 </TouchableOpacity>
                 {progressOpen &&
-                  STAGES.map((stage, index) => {
+                  stages.map((stage, index) => {
                     const done = index < current;
                     const active = index === current;
                     return (
@@ -1758,7 +1759,7 @@ function BrandCampaignDetail({
                               <Icon name="check" color="#FFFFFF" size={11} />
                             )}
                           </View>
-                          {index < STAGES.length - 1 && (
+                          {index < stages.length - 1 && (
                             <View
                               style={[
                                 styles.stageLine,

@@ -30,6 +30,8 @@ import {
   NetworkError,
   getShipment,
   getShippingAccountAddress,
+  getShippingQuote,
+  ShippingQuote,
   requestShipment,
   updateShipment,
   uploadMedia,
@@ -250,6 +252,7 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
   // description and weight required, dimensions optional, pickup address
   // required in full.
   const [requesting, setRequesting] = useState(false);
+  const [quoteState, setQuoteState] = useState<{ key: string; value: ShippingQuote } | null>(null);
   const [ship, setShip] = useState({
     description: '',
     weight: '',
@@ -266,6 +269,8 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
   });
   const setShipField = (key: keyof typeof ship, value: string) =>
     setShip(current => ({ ...current, [key]: value }));
+  const quote = quoteState?.key === JSON.stringify(ship) ? quoteState.value : null;
+  const shippingMoney = (amount: number) => `Rs. ${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const load = useCallback(async () => {
     try {
@@ -421,13 +426,18 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
       },
     };
     try {
+      if (!quote) {
+        const value = await getShippingQuote(token, dealId, payload);
+        setQuoteState({ key: JSON.stringify(ship), value });
+        return;
+      }
       // Same call as the website (ShipmentTracking.js handleShipProduct). NOT
       // /deals/{id}/ship-label: with no courier token that endpoint stores a
       // MOCK tracking number the brand would take for a real parcel.
       // request-shipment never invents one; the server itself generates the
       // real label straight away when the courier is configured and both
       // addresses are in, otherwise the ops queue prepares it.
-      const res = (await requestShipment(token, dealId, payload)) as {
+      const res = (await requestShipment(token, dealId, { ...payload, quote_id: quote.id })) as {
         tracking_number?: string;
         label_error?: string;
       };
@@ -436,12 +446,13 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
       Alert.alert(
         res?.tracking_number ? 'Label generated' : 'Shipment requested',
         res?.tracking_number
-          ? `Tracking number: ${res.tracking_number}. The courier will pick it up from your address.`
+          ? `${shippingMoney(quote.amount)} deducted from your brand wallet. Tracking number: ${res.tracking_number}.${quote.is_test ? ' Demo mode: no real courier booking or pickup.' : ' The courier will pick it up from your address.'}`
           : res?.label_error
           ? `Our team will prepare your label shortly. (${res.label_error})`
           : 'Shipment requested - our team will prepare your label shortly.',
       );
     } catch (error) {
+      setQuoteState(null);
       Alert.alert(
         'Could not request',
         error instanceof NetworkError
@@ -454,7 +465,7 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
       submitting.current = false;
       setSaving(false);
     }
-  }, [dealId, load, ship, token]);
+  }, [dealId, load, ship, token, quote]);
 
   const saveTracking = useCallback(async () => {
     if (!tracking.trim() || !isIsoDate(expected) || saving) return;
@@ -940,6 +951,12 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
                 placeholderTextColor="#A9ADC2"
                 keyboardType="number-pad"
               />
+              <View style={styles.noteCard} testID="shipping-price-summary">
+                <Text style={styles.noteTitle}>{quote ? `Delhivery estimate: ${shippingMoney(quote.amount)}` : 'Your brand pays the shipping cost'}</Text>
+                <Text style={styles.noteText}>{quote ? `${shippingMoney(quote.amount)} will be deducted from your brand wallet when you confirm. Wallet balance: ${shippingMoney(quote.wallet_balance)}.${quote.is_test ? ' Demo wallet deduction only; no real courier booking.' : ''}` : 'Enter the package and pickup details, then get the shipping price before confirming.'}</Text>
+                {quote && !quote.sufficient_balance && <Text style={styles.noteText}>Insufficient wallet balance. Add funds before confirming.</Text>}
+                {quote && <TouchableOpacity onPress={() => setQuoteState(null)} accessibilityRole="button"><Text style={styles.linkText}>Refresh shipping price</Text></TouchableOpacity>}
+              </View>
             </ScrollView>
 
             <View style={styles.editActions}>
@@ -953,13 +970,13 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
               <TouchableOpacity
                 style={styles.editSave}
                 onPress={submitRequest}
-                disabled={saving}
+                disabled={saving || (quote != null && !quote.sufficient_balance)}
                 accessibilityRole="button"
               >
                 {saving ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.editSaveText}>Request</Text>
+                  <Text style={styles.editSaveText}>{quote ? `Confirm & pay ${shippingMoney(quote.amount)}` : 'Get shipping price'}</Text>
                 )}
               </TouchableOpacity>
             </View>

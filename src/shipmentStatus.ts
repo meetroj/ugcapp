@@ -29,9 +29,14 @@ const REAL_STATUSES = [
 const CLOSED = ['draft', 'rejected', 'cancelled', 'banned'];
 
 /** Campaigns that need a physical shipment (website: requires_shipment or shipment_option yes). */
+export const campaignRequiresShipment = (campaign: Doc) => {
+  if (!campaign) return false;
+  const kind = String(campaign.product_type || '').trim().toLowerCase();
+  if (['digital', 'service', 'other'].includes(kind)) return false;
+  return kind === 'physical' || campaign.requires_shipment === true || campaign.shipment_required === true || campaign.shipment_option === 'yes';
+};
 export const needsShipment = (campaign: Doc) =>
-  !!campaign &&
-  (!!campaign.requires_shipment || campaign.shipment_option === 'yes') &&
+  !!campaign && campaignRequiresShipment(campaign) &&
   !CLOSED.includes(String(campaign.status || '').toLowerCase());
 
 /** A stale or empty record still needs shipping, so it is not a real shipment. */
@@ -56,7 +61,7 @@ export function isRealShipment(shipment: Doc): boolean {
 export function isMockShipment(shipment: Doc): boolean {
   if (!shipment) return false;
   return (
-    /^MOCK/i.test(String(shipment.tracking_number || '')) ||
+    shipment.is_test === true || /^(MOCK|TEST)/i.test(String(shipment.tracking_number || '')) ||
     /mock/i.test(String(shipment.courier_name || '')) ||
     String(shipment.label_url || '').startsWith('/mock-labels/')
   );
