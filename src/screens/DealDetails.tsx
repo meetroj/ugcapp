@@ -1,3 +1,4 @@
+import PrivateBriefResponse from './PrivateBriefResponse';
 import VideoPreview from '../components/VideoPreview';
 import { Alert } from '../components/AppAlert';
 /**
@@ -53,7 +54,7 @@ import {
   dealSubs,
   disputeOpen as isDisputeOpen,
   fullBriefRows,
-  hasShipping,
+  hasShipping, canUseShipping, isOfferPending,
   isState,
   needsRevision,
   parseChange,
@@ -442,12 +443,12 @@ function DealDetails({
   const creator = deal.creator || {};
   const escrow = deal.escrow || {};
   const submission = deal.content_submission || {};
-  const revisions = deal.revision_tracker || {};
+  const revisions = useMemo(() => deal.revision_tracker || {}, [deal.revision_tracker]);
 
   const state = String(deal.current_state || '');
   const ships = hasShipping(deal);
-  const steps = dealSteps(ships);
-  const hints = dealSubs(ships);
+  const steps = isOfferPending(deal) ? ['Offer', ...dealSteps(ships).slice(1)] : dealSteps(ships);
+  const hints = isOfferPending(deal) ? ['Awaiting acceptance', ...dealSubs(ships).slice(1)] : dealSubs(ships);
   const step = stepIndexFor(state, ships);
   // The rail is wider than a phone: bring the current step into view instead of starting at step 1.
   const railRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -571,13 +572,14 @@ function DealDetails({
   };
 
   // The submit button only renders when tapping it can actually do something.
-  const canSubmitWork = !!onSubmitWork || (!!token && !!campaignId);
+  const canSubmitWork = !isOfferPending(deal) && (!!onSubmitWork || (!!token && !!campaignId));
 
   // Why the upload button is hidden, in the creator's words — so the
   // Deliverables tab explains the next step instead of showing a dead blank.
   // can_submit_content only turns true at "Received — Content in Progress" or
   // "Revision Requested", so everything before that is a wait on shipment.
   const submitBlockedReason = (() => {
+    if (isOfferPending(deal)) return 'Accept the brief terms first. A counteroffer must be accepted before uploading work.';
     const s = state.toLowerCase();
     if (s.includes('awaiting shipment') || s.includes('accepted'))
       return 'Waiting for the brand to ship the product. Once it arrives and you confirm receipt, you can upload your work here.';
@@ -1304,6 +1306,8 @@ function DealDetails({
         {/* A direct booking is not real work until the creator answers it. */}
         {!!token && <DealBooking deal={deal} token={token} onDone={refreshAll} />}
 
+        {!!token && <PrivateBriefResponse deal={deal} token={token} onDone={refreshAll} />}
+
         {/* The one thing to do next (the site's primary action button). */}
         {!!token && primary.type !== 'passive' && !primary.disabled && (
           <TouchableOpacity
@@ -1353,7 +1357,7 @@ function DealDetails({
         </ScrollView>
 
         {/* ---------------- OVERVIEW ---------------- */}
-        {tab === 'Overview' && ships && !!token && !!campaignId && (
+        {tab === 'Overview' && canUseShipping(deal) && !!token && !!campaignId && (
           <View onLayout={event => { addressY.current = event.nativeEvent.layout.y; }}>
             <DeliveryAddress
               token={token}
@@ -1901,7 +1905,7 @@ function DealDetails({
       {!!token && (
         <>
           <WorkSubmitSheet
-            visible={workOpen}
+            visible={workOpen && !isOfferPending(deal)}
             token={token}
             deal={deal}
             onClose={() => setWorkOpen(false)}

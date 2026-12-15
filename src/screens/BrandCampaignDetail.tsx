@@ -1,3 +1,4 @@
+import { campaignRequiresShipment, canUseShipping } from '../dealRoom';
 import { useLiveEffect } from "../liveUpdates";
 import { submissionHistory } from '../submissionHistory';
 import ReviewPlayer from '../components/ReviewPlayer';
@@ -1024,10 +1025,10 @@ function BrandCampaignDetail({
   const activeDeal = findCreatorDeal(deals, campaignId, activeId);
   // Progress follows that creator's own deal (as the website does); a brief
   // with no deal yet falls back to the campaign status.
-  const needsShipping = campaignRequiresShipment(campaign);
-  const stages = needsShipping ? STAGES : STAGES.filter(stage => !['product_shipped', 'product_received'].includes(stage.key));
+  const physical = campaignRequiresShipment(campaign);
+  const stages = physical ? STAGES : STAGES.filter(stage => !['product_shipped', 'product_received'].includes(stage.key));
   const fullCurrent = dealProgressStep(activeDeal, STAGES.length) ?? stageIndex(campaign);
-  const current = needsShipping ? fullCurrent : fullCurrent === 0 ? 0 : Math.max(1, fullCurrent - 2);
+  const current = physical ? fullCurrent : fullCurrent === 0 ? 0 : Math.max(1, fullCurrent - 2);
   // On a multi-creator brief only the active creator's submissions are shown.
   const workShown =
     hiredList.length > 1 && activeId
@@ -1043,8 +1044,6 @@ function BrandCampaignDetail({
     !!bookingStatus &&
     bookingStatus !== 'declined' &&
     !(bookingStatus === 'accepted' && booking.brief_sent);
-  const dealDone =
-    dealStateIndex(activeDeal?.current_state) >= 6 || campaign.status === 'completed';
 
   // Switcher between hired creators (multi-creator briefs only).
   const creatorTabs =
@@ -1074,6 +1073,7 @@ function BrandCampaignDetail({
         })}
       </ScrollView>
     ) : null;
+  const needsShipping = physical && !!activeDeal && canUseShipping(activeDeal);
 
   return (
     <View style={styles.screen}>
@@ -1939,7 +1939,7 @@ function BrandCampaignDetail({
                           <Icon name="chat" color="#5C6180" size={14} />
                           <Text style={styles.ghostText}>Chat</Text>
                         </TouchableOpacity>
-                        {needsShipping && (
+                        {needsShipping && canUseShipping(findCreatorDeal(deals, campaignId, c.id) || {}) && (
                           <TouchableOpacity
                             style={styles.solidBtn}
                             onPress={() =>

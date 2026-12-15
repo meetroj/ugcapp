@@ -98,7 +98,11 @@ function BellIcon() {
   );
 }
 
-function NotificationFeed({
+function NotificationFeed(props: Props) {
+  return <AccountNotificationFeed key={props.token} {...props} />;
+}
+
+function AccountNotificationFeed({
   token,
   visible,
   onClose,

@@ -363,3 +363,14 @@ describe('Active Work cards', () => {
     expect(texts()).toContain('Overall Progress');
   });
 });
+
+
+test('pending private terms hide delivery address and upload actions despite stale content flags', async () => {
+  await render(<DealDetails deal={base({ can_submit_content: true, shipment: { required: true },
+    private_offer: { pending: true, is_counter: true, party: 'brand' },
+  })} token="t" onBack={() => {}} onChat={() => {}} />);
+  expect(texts()).toContain('Counteroffer pending');
+  expect(tree.root.findAllByType(DeliveryAddress)).toHaveLength(0);
+  expect(button('Submit Content')).toBeUndefined();
+  expect(getShippingAddress).not.toHaveBeenCalled();
+});
