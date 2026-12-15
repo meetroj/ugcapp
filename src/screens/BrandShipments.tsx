@@ -25,7 +25,6 @@ import { ApiError, NetworkError, getCampaigns, getBusinessDeals, getShipment } f
 import { isMockShipment, needsShipment, shipmentStatus } from '../shipmentStatus';
 import { CONTENT_MAX_WIDTH, NAV_CLEARANCE, scale, fontScale } from '../theme';
 
-import { itemTime, newestFirst } from '../newestFirst';
 type Props = {
   token: string;
   onBack: () => void;
@@ -50,11 +49,13 @@ type Row = {
   shipment: Record<string, any> | null;
   /** ms timestamp used to list the newest first. */
   at?: number;
+  startedAt?: string;
 };
 
 /** Tabs mirror the shipment lifecycle. */
 const TABS = [
   { key: 'all', label: 'All' },
+  { key: 'pending', label: 'To be shipped' },
   { key: 'transit', label: 'In Transit' },
   { key: 'delivered', label: 'Delivered' },
 ];
@@ -142,6 +143,10 @@ function BrandShipments({
   const [rows, setRows] = useState<Row[]>([]);
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [oldest, setOldest] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   // A failed load must not read as "No shipments".
@@ -188,9 +193,11 @@ function BrandShipments({
           const bids: Record<string, any>[] = Array.isArray(campaign.bids)
             ? (campaign.bids as Record<string, any>[])
             : [];
-          const bid = creatorId
-            ? bids.find(b => String(b?.creator_id) === creatorId)
-            : undefined;
+          const recipientId = creatorId || String(campaign.selected_creator || campaign.selected_creators?.[0] || '');
+          const bid = bids.find(b => String(b?.creator_id) === recipientId);
+          const startedAt = (campaign.creator_started_at as Record<string, string> | undefined)?.[recipientId]
+            || ((campaign.selected_creators?.length || 1) === 1 ? campaign.work_started_at : null)
+            || shipment?.requested_at || shipment?.created_at || '';
           return {
             campaignId,
             creatorId,
@@ -206,7 +213,8 @@ function BrandShipments({
               ? 1
               : 0,
             shipment,
-            at: Math.max(itemTime(shipment), itemTime(campaign)),
+            startedAt,
+            at: new Date(String(startedAt)).getTime() || 0,
           } as Row;
         }),
       );
@@ -233,21 +241,27 @@ function BrandShipments({
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return newestFirst(rows, row => row.at || 0).filter(row => {
-      if (tab !== 'all' && statusOf(row).key !== tab) return false;
+    return [...rows].sort((a, b) => !a.at ? (!b.at ? 0 : 1) : !b.at ? -1 : oldest ? a.at - b.at : b.at - a.at).filter(row => {
+      const state = statusOf(row).key;
+      if (tab === 'pending' ? !['ready', 'awaiting', 'pickup'].includes(state) : tab !== 'all' && state !== tab) return false;
+      const d = row.startedAt ? new Date(row.startedAt) : null;
+      const date = d && !Number.isNaN(d.getTime()) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '';
+      if ((from && (!date || date < from)) || (to && (!date || date > to))) return false;
       if (!needle) return true;
       return (
         row.title.toLowerCase().includes(needle) ||
-        (row.creatorName || '').toLowerCase().includes(needle)
+        (row.creatorName || '').toLowerCase().includes(needle) ||
+        String(row.shipment?.tracking_number || '').toLowerCase().includes(needle) ||
+        String(row.shipment?.courier_name || '').toLowerCase().includes(needle)
       );
     });
-  }, [query, rows, tab]);
+  }, [query, rows, tab, from, to, oldest]);
 
   const countFor = useCallback(
     (key: string) =>
       key === 'all'
         ? rows.length
-        : rows.filter(row => statusOf(row).key === key).length,
+        : rows.filter(row => key === 'pending' ? ['ready', 'awaiting', 'pickup'].includes(statusOf(row).key) : statusOf(row).key === key).length,
     [rows],
   );
 
@@ -295,12 +309,22 @@ function BrandShipments({
             style={styles.search}
             value={query}
             onChangeText={setQuery}
-            placeholder="Search campaigns"
+            placeholder="Search campaigns, creators or tracking"
             placeholderTextColor="#A9ADC2"
             autoCapitalize="none"
             autoCorrect={false}
           />
         </View>
+
+        <View style={styles.searchWrap}>
+          <TouchableOpacity onPress={() => setFiltersOpen(v => !v)} accessibilityRole="button" accessibilityLabel="Filter shipments"><Text style={styles.tabText}>Filter</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setOldest(v => !v)} accessibilityRole="button"><Text style={styles.tabText}>{oldest ? 'Oldest first' : 'Newest first'}</Text></TouchableOpacity>
+        </View>
+        {filtersOpen && <View style={styles.searchWrap}>
+          <TextInput style={styles.search} accessibilityLabel="Process started from" placeholder="From YYYY-MM-DD" value={from} onChangeText={setFrom} />
+          <TextInput style={styles.search} accessibilityLabel="Process started to" placeholder="To YYYY-MM-DD" value={to} onChangeText={setTo} />
+          <TouchableOpacity onPress={() => { setFrom(''); setTo(''); setQuery(''); }} accessibilityRole="button"><Text style={styles.tabText}>Clear</Text></TouchableOpacity>
+        </View>}
 
         {loading ? (
           <View style={styles.content}>
@@ -385,6 +409,9 @@ function BrandShipments({
                         <Text style={styles.cardTitle} numberOfLines={1}>
                           {row.title}
                           {row.creatorName ? ` · ${row.creatorName}` : ''}
+                        </Text>
+                        <Text style={styles.cardMeta}>
+                          Process started: {shipDate(row.startedAt) || 'Not recorded'}
                         </Text>
                         <Text style={styles.cardMeta}>
                           Budget: {rupees(row.budget)} · {row.creators}{' '}

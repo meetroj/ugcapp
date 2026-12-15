@@ -63,10 +63,14 @@ test('only briefs that need a shipment and are not closed are listed', () => {
   expect(needsShipment({ shipment_option: 'no' })).toBe(false);
   expect(needsShipment({ requires_shipment: true, status: 'rejected' })).toBe(false);
   expect(needsShipment(null)).toBe(false);
+  expect(needsShipment({ product_type: 'digital', requires_shipment: true })).toBe(false);
+  expect(needsShipment({ product_type: 'service', shipment_option: 'yes' })).toBe(false);
+  expect(needsShipment({ product_type: 'other', requires_shipment: true })).toBe(false);
 });
 
 test('a mock courier booking is recognised, and relative files resolve against the API', () => {
   expect(isMockShipment({ tracking_number: 'MOCKABC123' })).toBe(true);
+  expect(isMockShipment({ tracking_number: 'TESTABC123' })).toBe(true);
   expect(isMockShipment({ courier_name: 'Shiprocket (mock)' })).toBe(true);
   expect(isMockShipment({ label_url: '/mock-labels/c1.pdf' })).toBe(true);
   expect(isMockShipment({ tracking_number: '1234', courier_name: 'Delhivery' })).toBe(false);
@@ -119,6 +123,7 @@ test('a failed list load says so with a Retry instead of "No shipments"', async 
 
 test('requesting a shipment uses request-shipment (never ship-label), fills city and state from the pincode', async () => {
   route([
+    ['/shipping-quote', ok({ id: 'demo-quote', amount: 42.01, wallet_balance: 500, sufficient_balance: true, is_test: true })],
     ['postalpincode.in', ok([{ PostOffice: [{ District: 'Pune', State: 'Maharashtra' }] }])],
     ['/api/shipping/account-address', ok({ address: { full_name: 'Asha', phone: '9876543210', line1: '12 MG Road', line2: '', city: 'Old', state: 'Old', pincode: '411001' } })],
     ['/request-shipment', ok({ message: 'Shipment requested', status: 'requested' })],
@@ -134,7 +139,11 @@ test('requesting a shipment uses request-shipment (never ship-label), fills city
     tree.root.findAll(n => n.props.placeholder === placeholder && typeof n.props.onChangeText === 'function')[0];
   act(() => field('e.g. Vitamin C serum, 30ml').props.onChangeText('Serum'));
   act(() => field('0.5').props.onChangeText('0.5'));
-  await act(async () => { pressable('Request').props.onPress(); });
+  await act(async () => { pressable('Get shipping price').props.onPress(); });
+  expect(calls.some(c => c.url.includes('/request-shipment'))).toBe(false);
+  expect(allText()).toContain('42.01 will be deducted');
+  expect(allText()).toContain('no real courier booking');
+  await act(async () => { pressable('Confirm & pay Rs. 42.01').props.onPress(); });
 
   const sent = calls.find(c => c.url.includes('/request-shipment'));
   expect(sent).toBeTruthy();
@@ -142,6 +151,7 @@ test('requesting a shipment uses request-shipment (never ship-label), fills city
   const body = JSON.parse(sent!.init.body);
   expect(body.description).toBe('Serum');
   expect(body.weight).toBe(0.5);
+  expect(body.quote_id).toBe('demo-quote');
   expect(body.pickup_address).toMatchObject({ city: 'Pune', state: 'Maharashtra', pincode: '411001', country: 'India' });
   expect(calls.some(c => c.url.includes('ship-label'))).toBe(false);
   expect(alert).toHaveBeenCalledWith('Shipment requested', expect.stringContaining('our team will prepare your label'));

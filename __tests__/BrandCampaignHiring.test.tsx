@@ -94,7 +94,7 @@ test('progress comes from the deal, not the campaign status', async () => {
   (getBusinessDeals as jest.Mock).mockResolvedValue([
     deal('u1', 'Arushi', 'Shipped — In Transit', { campaign: { id: 'c1' } }),
   ]);
-  await render({ ...two, selected_creators: ['u1'], creators_wanted: 1, status: 'active' });
+  await render({ ...two, product_type: 'physical', selected_creators: ['u1'], creators_wanted: 1, status: 'active' });
   const text = content(tree.toJSON());
   // deal is "Shipped": Brief Sent done, Product Shipped done, Product Received is the active step
   expect(text).toContain('Product Received');

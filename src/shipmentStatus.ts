@@ -59,7 +59,7 @@ export function isRealShipment(shipment: Doc): boolean {
 export function isMockShipment(shipment: Doc): boolean {
   if (!shipment) return false;
   return (
-    /^MOCK/i.test(String(shipment.tracking_number || '')) ||
+    shipment.is_test === true || /^(MOCK|TEST)/i.test(String(shipment.tracking_number || '')) ||
     /mock/i.test(String(shipment.courier_name || '')) ||
     String(shipment.label_url || '').startsWith('/mock-labels/')
   );
