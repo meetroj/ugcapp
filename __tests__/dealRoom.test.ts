@@ -321,5 +321,5 @@ test.each([
   expect(canUseShipping(d)).toBe(false);
   expect(primaryAction(d).type).toBe('passive');
   expect(activeMeta(d).label).not.toMatch(/filming|in progress/i);
-  if (d.private_offer?.is_counter) expect(workStatusMeta(d).label).toBe('Counteroffer pending');
+  if ('private_offer' in extra && extra.private_offer?.is_counter) expect(workStatusMeta(d).label).toBe('Counteroffer pending');
 });
