@@ -2230,6 +2230,20 @@ export async function addDealEvidence(
   });
 }
 
+/**
+ * Return of a damaged / wrong product. The brand requests it, the creator ships it
+ * back with a tracking ID, the brand confirms it arrived and then picks the outcome
+ * (a replacement, or a refund that UGCad reviews).
+ */
+export const requestDealReturn = (token: string, dealId: string, message = '') =>
+  send(token, 'POST', `/api/deals/${encodeURIComponent(dealId)}/return/request`, {message});
+export const shipDealReturn = (token: string, dealId: string, courierName: string, trackingId: string) =>
+  send(token, 'POST', `/api/deals/${encodeURIComponent(dealId)}/return/ship`, {courier_name: courierName, tracking_id: trackingId});
+export const receiveDealReturn = (token: string, dealId: string) =>
+  send(token, 'POST', `/api/deals/${encodeURIComponent(dealId)}/return/received`, {});
+export const resolveDealReturn = (token: string, dealId: string, outcome: 'replace' | 'refund') =>
+  send(token, 'POST', `/api/deals/${encodeURIComponent(dealId)}/return/resolve`, {outcome});
+
 /** Posts into the deal's own chat (POST /deals/{id}/chat); the brand sees it in the Deal Room. */
 export async function sendDealMessage(
   token: string,

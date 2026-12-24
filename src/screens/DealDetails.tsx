@@ -60,6 +60,7 @@ import {
   needsRevision,
   parseChange,
   primaryAction,
+  returnCard,
   REVISION_RESPONSE_LABEL,
   stepIndexFor,
   toChangeItems,
@@ -68,7 +69,7 @@ import DealBooking from './DealBooking';
 import DealChat from './DealChat';
 import DeliveryAddress from './DeliveryAddress';
 import DeliveryReceipt from './DeliveryReceipt';
-import { HelpSheet, RateBrandSheet } from './DealSheets';
+import { HelpSheet, RateBrandSheet, ReturnShipSheet } from './DealSheets';
 import WorkSubmitSheet from './WorkSubmitSheet';
 import { CONTENT_MAX_WIDTH, NAV_CLEARANCE, scale, fontScale } from '../theme';
 
@@ -425,6 +426,7 @@ function DealDetails({
   // Sheets opened from the deal: submit work, mark received, deal chat, help, rate.
   const [workOpen, setWorkOpen] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [returnOpen, setReturnOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatPrefill, setChatPrefill] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
@@ -514,9 +516,9 @@ function DealDetails({
 
   /** Pick one file and push it through the generic uploader. Null when the picker
    *  was dismissed, which is a cancel and not an error. */
-  const pickAndUpload = async (): Promise<string | null> => {
+  const pickAndUpload = async (mediaType: 'mixed' | 'video' = 'mixed'): Promise<string | null> => {
     const picked = await launchImageLibrary({
-      mediaType: 'mixed',
+      mediaType,
       selectionLimit: 1,
     });
     const asset = picked.assets?.[0];
@@ -540,9 +542,9 @@ function DealDetails({
 
   /** pickAndUpload for the Alert buttons: a failed upload must clear the busy
    *  state and say so, not leave the progress bar stuck behind an unhandled rejection. */
-  const pickSafely = async (): Promise<string | null> => {
+  const pickSafely = async (mediaType: 'mixed' | 'video' = 'mixed'): Promise<string | null> => {
     try {
-      return await pickAndUpload();
+      return await pickAndUpload(mediaType);
     } catch (error) {
       setSubmitting(false);
       setUploadPercent(null);
@@ -659,13 +661,13 @@ function DealDetails({
   const handleReportDamage = () =>
     Alert.alert(
       'Report a problem',
-      'Tell the brand the product arrived damaged or wrong. Add a photo as evidence.',
+      'Tell the brand the product arrived damaged or wrong. A video showing the problem is required: the brand and our team review it as proof.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Add photo',
+          text: 'Add video',
           onPress: async () => {
-            const url = await pickSafely();
+            const url = await pickSafely('video');
             if (!url) return;
             runAction(
               'damage',
@@ -673,15 +675,6 @@ function DealDetails({
               'Reported. Our team and the brand have been notified.',
             );
           },
-        },
-        {
-          text: 'Report without photo',
-          onPress: () =>
-            runAction(
-              'damage',
-              () => reportDealDamage(token!, dealId, []),
-              'Reported. Our team and the brand have been notified.',
-            ),
         },
       ],
     );
@@ -783,6 +776,7 @@ function DealDetails({
   const damageAllowed = canReportDamage(deal);
   const revisionPending = needsRevision(deal) && !revisions.creator_response;
   const hasDispute = isDisputeOpen(deal);
+  const returning = returnCard(deal);
   const showEscalate = canEscalate(deal);
   const isPaid = isState(deal, 'Paid - Complete');
   const primary = primaryAction(deal);
@@ -1502,11 +1496,33 @@ function DealDetails({
                 {damageAllowed && (
                   <ActionRow
                     label="Report damaged or wrong product"
-                    caption="Sends photo evidence to the brand and our team"
+                    caption="A video of the problem is required. It goes to the brand and our team"
                     tone="warn"
                     busy={busyAction === 'damage'}
                     onPress={handleReportDamage}
                   />
+                )}
+                {returning?.status === 'requested' && (
+                  <ActionRow
+                    label="Ship the product back"
+                    caption={returning.message || 'The brand asked for the product back'}
+                    tone="warn"
+                    onPress={() => setReturnOpen(true)}
+                  />
+                )}
+                {returning?.status === 'shipped' && (
+                  <View style={styles.notice}>
+                    <Text style={styles.noticeText}>
+                      {`You shipped the product back via ${returning.courier_name}, tracking ${returning.tracking_id}. Waiting for the brand to confirm it arrived.`}
+                    </Text>
+                  </View>
+                )}
+                {returning?.status === 'received' && (
+                  <View style={styles.notice}>
+                    <Text style={styles.noticeText}>
+                      The brand confirmed the returned product arrived. They are choosing a replacement or a refund.
+                    </Text>
+                  </View>
                 )}
                 {showEscalate && (
                   <ActionRow
@@ -1913,6 +1929,14 @@ function DealDetails({
             deal={deal}
             onClose={() => setWorkOpen(false)}
             onSubmitted={refreshAll}
+          />
+          <ReturnShipSheet
+            visible={returnOpen}
+            token={token}
+            dealId={dealId}
+            note={returning?.message}
+            onClose={() => setReturnOpen(false)}
+            onDone={refreshAll}
           />
           <DeliveryReceipt
             visible={receiptOpen}

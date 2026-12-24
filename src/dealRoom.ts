@@ -344,6 +344,13 @@ const openCards = (deal: DealLike, ...types: string[]) =>
     (card: DealLike) => types.includes(card?.type) && card?.status === 'open',
   );
 
+/** The return still in play on this deal; one whose outcome was chosen is finished. */
+export const returnCard = (deal: DealLike): DealLike | null => {
+  const cards: DealLike[] = Array.isArray(deal?.action_cards) ? deal.action_cards : [];
+  const card = [...cards].reverse().find(c => c?.type === 'return_request');
+  return card && !card.resolution ? card : null;
+};
+
 /** An admin dispute / escalation is already open on this deal. */
 export const disputeOpen = (deal: DealLike) =>
   stateKey(deal?.current_state) === 'disputed' ||

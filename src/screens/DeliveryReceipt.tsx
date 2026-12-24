@@ -118,6 +118,7 @@ export default function DeliveryReceipt({ visible, token, dealId, canMark, onClo
             <Text style={styles.sub}>
               Upload a short unboxing video showing the package, opening and the product. The delivery clock starts from here.
             </Text>
+            <Text style={styles.sub}>Upload this video to continue. If there is ever a dispute or a problem with the product, you will need this video as proof.</Text>
 
             <TouchableOpacity style={styles.pick} onPress={pick} disabled={busy} accessibilityRole="button" accessibilityLabel="Choose unboxing video">
               <Text style={styles.pickText}>

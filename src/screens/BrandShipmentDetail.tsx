@@ -1,5 +1,6 @@
 import { shipmentLabelState } from '../shipmentStatus';
 import { canUseShipping } from '../dealRoom';
+import BrandReturnCard from './BrandReturnCard';
 import { useLiveEffect } from "../liveUpdates";
 import { Alert } from '../components/AppAlert';
 /**
@@ -258,6 +259,7 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
   // required in full.
   const [requesting, setRequesting] = useState(false);
   const [shippingAllowed, setShippingAllowed] = useState(false);
+  const [dealRow, setDealRow] = useState<any>(null);
   const [quoteState, setQuoteState] = useState<{ key: string; value: ShippingQuote } | null>(null);
   const [ship, setShip] = useState({
     description: '',
@@ -284,6 +286,7 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
       const deal = deals.find((d: any) => String(d.campaign?.id || d.campaign_id) === campaignId
         && (!creatorId || String(d.creator?.id || d.creator_id) === creatorId));
       const allowed = !!deal && canUseShipping(deal);
+      setDealRow(deal || null);
       setShippingAllowed(allowed);
       if (!allowed) { setShipment(null); setLoadError(''); return; }
       setShipment(await getShipment(token, campaignId, creatorId));
@@ -720,6 +723,8 @@ function BrandShipmentDetail({ token, campaignId, creatorId, onBack }: Props) {
                   </Text>
                 </View>
               )}
+
+              <BrandReturnCard token={token} deal={dealRow} onChanged={load} />
 
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>Product Details</Text>

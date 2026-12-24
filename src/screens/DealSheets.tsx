@@ -8,7 +8,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, StyleSheet, To
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, TextInput } from '../components/Text';
 import { Alert } from '../components/AppAlert';
-import { postReview } from '../api';
+import { postReview, shipDealReturn } from '../api';
 import { CONTENT_MAX_WIDTH, fontScale, scale } from '../theme';
 
 // Same contacts as the website's HoverSideRail help dialog.
@@ -183,3 +183,56 @@ const styles = StyleSheet.create({
   ghostText: { color: '#4A5568', fontSize: fontScale(14), fontFamily: 'Inter-Bold', fontWeight: '700' },
   primaryText: { color: '#FFFFFF', fontSize: fontScale(14), fontFamily: 'Inter-Bold', fontWeight: '700' },
 });
+
+type ReturnShipProps = { visible: boolean; token: string; dealId: string; note?: string; onClose: () => void; onDone: () => void };
+
+/** Creator: the brand asked for the damaged product back; enter the courier and tracking ID. */
+export function ReturnShipSheet({ visible, token, dealId, note, onClose, onDone }: ReturnShipProps) {
+  const insets = useSafeAreaInsets();
+  const [courier, setCourier] = useState('');
+  const [tracking, setTracking] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const lock = useRef(false);
+
+  const submit = async () => {
+    if (lock.current) return;
+    if (!courier.trim() || !tracking.trim()) { setError('Enter the courier name and the tracking ID.'); return; }
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await shipDealReturn(token, dealId, courier.trim(), tracking.trim());
+      Alert.alert('Done', 'Marked as shipped back. The brand will confirm when it arrives.');
+      onDone();
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : 'Could not save. Please try again.');
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={() => { if (!busy) onClose(); }}>
+      <KeyboardAvoidingView style={styles.backdrop} behavior="padding">
+        <View style={[styles.sheet, { paddingBottom: Math.max(scale(28), insets.bottom + scale(12)) }]}>
+          <Text style={styles.title}>Ship the product back</Text>
+          <Text style={styles.sub}>{note || 'The brand asked for the product back. Send it, then add the courier and tracking ID.'}</Text>
+          <TextInput style={[styles.input, { minHeight: scale(48), marginBottom: scale(8) }]} value={courier} onChangeText={setCourier} placeholder="Courier name" placeholderTextColor="#A9ADC2" editable={!busy} maxLength={60} accessibilityLabel="Return courier name" />
+          <TextInput style={[styles.input, { minHeight: scale(48) }]} value={tracking} onChangeText={setTracking} placeholder="Tracking ID" placeholderTextColor="#A9ADC2" editable={!busy} maxLength={60} autoCapitalize="characters" accessibilityLabel="Return tracking ID" />
+          {!!error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
+          <View style={styles.actions}>
+            <TouchableOpacity style={[styles.btn, styles.ghost]} onPress={onClose} disabled={busy} accessibilityRole="button">
+              <Text style={styles.ghostText}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.btn, styles.primary]} onPress={submit} disabled={busy} accessibilityRole="button" accessibilityLabel="Mark as shipped back">
+              {busy ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={styles.primaryText}>Mark as shipped back</Text>}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
