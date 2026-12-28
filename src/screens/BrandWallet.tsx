@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppHeader from '../components/AppHeader';
 import { SkeletonWallet } from '../components/Skeleton';
 import { getWallet, rechargeWallet, NetworkError, type WalletPaymentOrder } from '../api';
+import { gstNote } from '../gst';
 import WalletCheckout from './WalletCheckout';
 import { CONTENT_MAX_WIDTH, NAV_CLEARANCE, scale, fontScale } from '../theme';
 
@@ -49,6 +50,8 @@ type Wallet = {
   plan_name?: string;
   /** From the backend's wallet_bonus_tiers(), ascending by amount. */
   bonus_tiers?: Tier[];
+  /** GST charged on top of a top-up. */
+  gst_percent?: number;
   transactions?: Record<string, any>[];
 };
 
@@ -460,6 +463,10 @@ function BrandWallet({
                   </TouchableOpacity>
                 ))}
               </View>
+
+              {!!gstNote(typed, wallet.gst_percent) && (
+                <Text style={styles.hint} testID="wallet-gst">{gstNote(typed, wallet.gst_percent)}</Text>
+              )}
 
               <TouchableOpacity
                 style={[styles.addBtn, !canAdd && styles.addBtnOff]}

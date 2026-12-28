@@ -43,6 +43,7 @@ import {
   uploadMedia,
   type WalletPaymentOrder,
 } from '../api';
+import { gstNote } from '../gst';
 import UploadProgressBar from '../components/UploadProgressBar';
 import { errorMessage } from '../payoutRules';
 import WalletCheckout from './WalletCheckout';
@@ -2308,6 +2309,7 @@ function BrandPostBrief({
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [topupAmount, setTopupAmount] = useState('');
   const [topupError, setTopupError] = useState('');
+  const [gstPercent, setGstPercent] = useState(0);
   const [startingPayment, setStartingPayment] = useState(false);
   const [paymentOrder, setPaymentOrder] = useState<WalletPaymentOrder | null>(null);
   const walletBusy = useRef(false);
@@ -2325,8 +2327,10 @@ function BrandPostBrief({
     setCheckingWallet(true);
     let balance: number | null = null;
     try {
-      balance = Number((await getWallet(token)).available_balance) || 0;
+      const wallet = await getWallet(token);
+      balance = Number(wallet.available_balance) || 0;
       setWalletBalance(balance);
+      setGstPercent(Number(wallet.gst_percent) || 0);
     } catch {
       // Could not read the balance: let the backend be the judge (it refuses a
       // short wallet with its own message) rather than blocking a valid publish.
@@ -3839,6 +3843,9 @@ function BrandPostBrief({
                   placeholderTextColor="#A9ADC2"
                 />
                 <Text style={styles.hint}>Minimum recharge is {inr(MIN_RECHARGE)}.</Text>
+                {!!gstNote(Number(topupAmount), gstPercent) && (
+                  <Text style={styles.hint}>{gstNote(Number(topupAmount), gstPercent)}</Text>
+                )}
                 {!!topupError && <Text style={[styles.hint, styles.hintBad]}>{topupError}</Text>}
                 <View style={styles.confirmActions}>
                   <TouchableOpacity

@@ -1744,6 +1744,8 @@ export type Wallet = {
   /** From the backend's wallet_bonus_tiers(), ascending by amount. */
   bonus_tiers?: Array<Record<string, unknown>>;
   recharge_bonus?: Record<string, unknown>;
+  /** GST charged on top of a top-up. */
+  gst_percent?: number;
   transactions: Array<Record<string, unknown>>;
   [key: string]: unknown;
 };
